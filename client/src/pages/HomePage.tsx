@@ -206,7 +206,7 @@ export function HomePage({
             <label className="block text-xs font-extrabold text-slate-500 mb-2">
               选择头像与昵称
             </label>
-            <div className="flex gap-1.5 overflow-x-auto pb-2 mb-2.5">
+            <div className="flex gap-2 overflow-x-auto py-2 px-1.5 -mx-1.5 mb-2">
               {AVATAR_PRESETS.map((item) => (
                 <button
                   key={item}
