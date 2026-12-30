@@ -16,11 +16,48 @@ const RANK_LABELS: Record<Rank, string> = {
   14: 'A',
 };
 
-const SUIT_SYMBOLS: Record<Suit, string> = {
-  spades: '♠',
-  hearts: '♥',
-  diamonds: '♦',
-  clubs: '♣',
+export interface CookieFlavorMeta {
+  emoji: string;
+  label: string;
+  bg: string;
+  border: string;
+  text: string;
+  pillBg: string;
+}
+
+export const FLAVOR_META: Record<Suit, CookieFlavorMeta> = {
+  spades: {
+    emoji: '🍫',
+    label: '可可',
+    bg: 'bg-[#FBF3EB]',
+    border: 'border-[#D9B696]',
+    text: 'text-[#6B3E26]',
+    pillBg: 'bg-[#F0DEC9]',
+  },
+  hearts: {
+    emoji: '🍓',
+    label: '草莓',
+    bg: 'bg-[#FFF1F4]',
+    border: 'border-[#FBC2CE]',
+    text: 'text-[#BE123C]',
+    pillBg: 'bg-[#FFE0E8]',
+  },
+  clubs: {
+    emoji: '🍵',
+    label: '抹茶',
+    bg: 'bg-[#EEFBF4]',
+    border: 'border-[#9CE0BE]',
+    text: 'text-[#047857]',
+    pillBg: 'bg-[#D2F4E3]',
+  },
+  diamonds: {
+    emoji: '🍋',
+    label: '柠檬',
+    bg: 'bg-[#FFFBEB]',
+    border: 'border-[#F7D774]',
+    text: 'text-[#B45309]',
+    pillBg: 'bg-[#FEF0B8]',
+  },
 };
 
 interface PlayingCardProps {
@@ -33,12 +70,16 @@ interface PlayingCardProps {
 }
 
 const SIZE_CLASSES = {
-  xs: 'w-5 h-7 sm:w-7 sm:h-10 rounded-[4px] sm:rounded-[5px] text-[8px] sm:text-[10px]',
-  sm: 'w-8 h-11 sm:w-10 sm:h-14 rounded-md sm:rounded-lg text-[10px] sm:text-xs',
-  md: 'w-10 h-[56px] sm:w-14 sm:h-20 rounded-lg sm:rounded-xl text-xs sm:text-sm',
-  lg: 'w-11 h-[62px] sm:w-16 sm:h-[92px] rounded-lg sm:rounded-xl text-sm sm:text-base',
+  xs: 'w-6 h-8 sm:w-8 sm:h-11 rounded-lg sm:rounded-xl',
+  sm: 'w-9 h-12 sm:w-11 sm:h-15 rounded-xl',
+  md: 'w-11 h-[60px] sm:w-15 sm:h-[82px] rounded-2xl',
+  lg: 'w-12 h-[66px] sm:w-[68px] sm:h-[92px] rounded-2xl',
 };
 
+/**
+ * Dessert Flavor Card: rounded pastel cookie-flavor card using 🍫🍓🍵🍋
+ * with clean rank display (completely distinct from casino poker cards).
+ */
 export function PlayingCard({
   card,
   faceDown = false,
@@ -52,55 +93,64 @@ export function PlayingCard({
   if (faceDown || !card) {
     return (
       <div
-        className={`${sizeCls} card-back-pattern relative shrink-0 select-none border-2 border-white shadow-md transition-transform ${
+        className={`${sizeCls} cookie-card-back relative flex shrink-0 select-none items-center justify-center border-2 border-[#FFF8EE] shadow-md transition-transform ${
           dimmed ? 'opacity-50' : ''
         } ${className}`}
       >
-        <div className="absolute inset-[3px] rounded-[4px] border border-white/40" />
+        <div className="absolute inset-[2px] rounded-[inherit] border border-white/45" />
+        <span className={size === 'xs' ? 'text-[9px]' : 'text-sm'}>🍪</span>
       </div>
     );
   }
 
-  const isRed = card.suit === 'hearts' || card.suit === 'diamonds';
+  const flavor = FLAVOR_META[card.suit];
   const rankText = RANK_LABELS[card.rank];
-  const suitSymbol = SUIT_SYMBOLS[card.suit];
 
   return (
     <div
-      className={`${sizeCls} animate-card-pop relative flex shrink-0 select-none flex-col justify-between bg-white p-1 sm:p-1.5 font-bold shadow-[0_3px_0_rgba(15,23,42,0.14),0_4px_10px_rgba(15,23,42,0.12)] border transition-all ${
+      className={`${sizeCls} ${flavor.bg} ${flavor.text} animate-card-pop relative flex shrink-0 select-none flex-col items-center justify-between py-1 px-0.5 sm:py-1.5 sm:px-1 font-black border-2 transition-all shadow-[0_3px_0_rgba(120,68,24,0.12),0_4px_10px_rgba(120,68,24,0.10)] ${
         highlighted
           ? 'border-amber-400 ring-2 ring-amber-400 -translate-y-1.5 shadow-[0_6px_16px_rgba(245,158,11,0.45)]'
-          : 'border-slate-200/90'
-      } ${dimmed ? 'opacity-45 grayscale-[30%]' : ''} ${
-        isRed ? 'text-rose-500' : 'text-slate-800'
-      } ${className}`}
+          : flavor.border
+      } ${dimmed ? 'opacity-45 grayscale-[30%]' : ''} ${className}`}
     >
-      {/* Top-left corner index */}
-      <div className="flex flex-col items-start leading-none">
-        <span className="tracking-tighter">{rankText}</span>
-        <span className={size === 'xs' ? 'text-[9px]' : 'text-[0.8em]'}>{suitSymbol}</span>
-      </div>
-
-      {/* Center large suit */}
-      <div
-        className={`pointer-events-none absolute inset-0 flex items-center justify-center ${
+      {/* Top bold rank pill */}
+      <span
+        className={`leading-none tracking-tight ${
           size === 'xs'
-            ? 'text-sm opacity-85'
+            ? 'text-[10px] sm:text-xs'
             : size === 'sm'
-              ? 'text-xl opacity-90'
+              ? 'text-xs sm:text-sm'
               : size === 'md'
-                ? 'text-2xl sm:text-3xl opacity-90'
-                : 'text-3xl sm:text-4xl opacity-90'
+                ? 'text-sm sm:text-lg'
+                : 'text-base sm:text-xl'
         }`}
       >
-        {suitSymbol}
-      </div>
+        {rankText}
+      </span>
 
-      {/* Bottom-right corner index */}
-      {size !== 'xs' && (
-        <div className="flex flex-col items-end leading-none rotate-180">
-          <span className="tracking-tighter">{rankText}</span>
-        </div>
+      {/* Center cookie flavor icon */}
+      <span
+        className={`leading-none ${
+          size === 'xs'
+            ? 'text-[11px] sm:text-sm'
+            : size === 'sm'
+              ? 'text-base sm:text-lg'
+              : size === 'md'
+                ? 'text-lg sm:text-2xl'
+                : 'text-xl sm:text-3xl'
+        }`}
+      >
+        {flavor.emoji}
+      </span>
+
+      {/* Bottom flavor label tag on md/lg */}
+      {(size === 'md' || size === 'lg') && (
+        <span
+          className={`${flavor.pillBg} rounded-full px-1.5 py-[1px] text-[8px] sm:text-[9px] font-extrabold leading-tight`}
+        >
+          {flavor.label}
+        </span>
       )}
     </div>
   );

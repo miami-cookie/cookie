@@ -120,26 +120,26 @@ export function HostControlModal({
                 ))}
               </div>
             )}
-            <p className="mt-2.5 text-[11px] text-emerald-700/80">
-              说明：若当前手正在发牌中，补充的饼干将在下一手自动生效并计入该玩家的总领饼干数。
+            <p className="mt-2.5 text-[11px] text-amber-800/80">
+              说明：若当前轮正在进行中，补充的饼干将在下一轮自动生效并计入该玩家的总领饼干数。
             </p>
           </div>
 
           {/* Room Rules Summary */}
-          <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3.5 text-xs text-slate-600 space-y-1">
+          <div className="rounded-2xl bg-amber-50/40 border border-amber-100 p-3.5 text-xs text-slate-600 space-y-1">
             <div className="font-bold text-slate-700 mb-1">当前房间规则</div>
             <div>
-              • 每人初始饼干：{room.config.initialChips} 🍪 · 当前盲注：{room.currentSmallBlind}/
+              • 每人初始饼干：{room.config.initialChips} 🍪 · 当前底盘：{room.currentSmallBlind}/
               {room.currentBigBlind}
             </div>
             <div>
-              • 升盲模式：
+              • 底盘模式：
               {room.config.blindMode === 'escalating'
-                ? `每 ${room.config.blindIntervalHands} 手自动翻倍`
-                : '全程固定盲注'}
+                ? `每 ${room.config.blindIntervalHands} 轮自动翻倍`
+                : '全程固定底盘'}
             </div>
             <div>
-              • 总轮数：{room.config.totalHands ? `${room.config.totalHands} 手` : '不限轮数'} ·
+              • 总轮数：{room.config.totalHands ? `${room.config.totalHands} 轮` : '不限轮数'} ·
               上限 {room.config.maxPlayers} 人
             </div>
             <div>

@@ -14,8 +14,8 @@ export function TableLogDrawer({ room, onClose }: TableLogDrawerProps) {
       <div className="w-full max-w-sm h-full bg-white shadow-2xl flex flex-col animate-card-pop">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
           <div className="flex items-center gap-2 font-black text-slate-800">
-            <ScrollText className="w-5 h-5 text-emerald-600" />
-            牌局记录 & 成员
+            <ScrollText className="w-5 h-5 text-amber-600" />
+            烘焙记录 & 成员
           </div>
           <button
             type="button"
@@ -50,7 +50,7 @@ export function TableLogDrawer({ room, onClose }: TableLogDrawerProps) {
             <div className="mt-3">
               <div className="text-xs font-bold text-slate-500 mb-1.5 flex items-center gap-1.5">
                 <Eye className="w-3.5 h-3.5" />
-                观战席 ({spectators.length})
+                旁观席 ({spectators.length})
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {spectators.map((p) => (

@@ -205,7 +205,7 @@ export default function App() {
 
   const handleShowCards = async () => {
     const res = await getRoomTransport().showCards();
-    if (res.ok) showToast('已向全桌亮出底牌');
+    if (res.ok) showToast('已向全桌晒出私藏卡');
   };
 
   const handleSendChat = async (text: string) => {
@@ -222,7 +222,7 @@ export default function App() {
     return (
       <div className="h-dvh w-full flex flex-col items-center justify-center bg-[#EAF5F0] text-slate-700 gap-3">
         <div className="h-10 w-10 rounded-full border-4 border-emerald-200 border-t-emerald-500 animate-spin" />
-        <p className="text-sm font-bold">正在为你自动重连牌桌…</p>
+        <p className="text-sm font-bold">正在为你自动重连烘焙桌…</p>
       </div>
     );
   }

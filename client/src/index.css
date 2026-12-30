@@ -13,29 +13,44 @@
   }
 }
 
-.felt-surface {
-  background: radial-gradient(ellipse at 50% 42%, #29b082 0%, #1d8f68 58%, #156e50 100%);
-  box-shadow:
-    inset 0 4px 20px rgba(0, 0, 0, 0.22),
-    inset 0 0 0 2px rgba(255, 255, 255, 0.12),
-    0 18px 40px -12px rgba(17, 94, 67, 0.35);
-}
-
-.table-rim {
-  background: linear-gradient(180deg, #faf3e6 0%, #e5d4b3 100%);
-  box-shadow:
-    0 12px 32px rgba(20, 83, 62, 0.2),
-    inset 0 2px 2px rgba(255, 255, 255, 0.9),
-    inset 0 -3px 6px rgba(154, 123, 76, 0.35);
-}
-
-.card-back-pattern {
-  background-color: #169873;
+/* Cozy sunlit bakery pastry table surface */
+.bakery-table-surface {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255, 252, 245, 0.96) 0%, rgba(250, 237, 218, 0.96) 62%, rgba(240, 218, 188, 0.98) 100%);
   background-image:
-    radial-gradient(rgba(255, 255, 255, 0.25) 1.5px, transparent 1.5px),
-    radial-gradient(rgba(255, 255, 255, 0.18) 1.5px, #169873 1.5px);
+    radial-gradient(circle at 50% 42%, rgba(255, 253, 248, 0.92) 0%, rgba(248, 233, 210, 0.92) 66%, rgba(235, 209, 174, 0.96) 100%),
+    repeating-linear-gradient(
+      45deg,
+      rgba(217, 155, 92, 0.05) 0px,
+      rgba(217, 155, 92, 0.05) 12px,
+      transparent 12px,
+      transparent 24px
+    );
+  box-shadow:
+    inset 0 4px 18px rgba(146, 94, 42, 0.14),
+    inset 0 0 0 2px rgba(255, 255, 255, 0.7),
+    0 18px 36px -14px rgba(138, 86, 36, 0.22);
+}
+
+/* Warm toasted-wood bakery counter rim */
+.bakery-table-rim {
+  background: linear-gradient(180deg, #e7be90 0%, #c9915c 100%);
+  box-shadow:
+    0 12px 30px rgba(138, 86, 36, 0.18),
+    inset 0 2px 3px rgba(255, 246, 232, 0.7),
+    inset 0 -4px 8px rgba(120, 68, 24, 0.28);
+}
+
+/* Caramel waffle / biscuit pattern for hidden flavor cards */
+.cookie-card-back {
+  background-color: #d98a4e;
+  background-image:
+    linear-gradient(45deg, rgba(255, 245, 232, 0.26) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 245, 232, 0.26) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 245, 232, 0.26) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 245, 232, 0.26) 75%);
   background-size: 10px 10px;
-  background-position: 0 0, 5px 5px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
 }
 
 @keyframes cardPop {
@@ -56,10 +71,10 @@
 @keyframes turnPulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.75), 0 8px 22px rgba(245, 158, 11, 0.35);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.72), 0 8px 22px rgba(217, 119, 6, 0.28);
   }
   50% {
-    box-shadow: 0 0 0 10px rgba(251, 191, 36, 0), 0 8px 26px rgba(245, 158, 11, 0.55);
+    box-shadow: 0 0 0 10px rgba(245, 158, 11, 0), 0 8px 26px rgba(217, 119, 6, 0.45);
   }
 }
 
@@ -104,23 +119,23 @@
   animation: dealFly 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Custom range slider for raise bar */
-input[type="range"].poker-slider {
+/* Custom range slider for adding cookies */
+input[type="range"].cookie-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 8px;
   border-radius: 9999px;
-  background: #d1fae5;
+  background: #fde68a;
   outline: none;
 }
 
-input[type="range"].poker-slider::-webkit-slider-thumb {
+input[type="range"].cookie-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 24px;
   height: 24px;
   border-radius: 9999px;
-  background: #f59e0b;
+  background: #ea580c;
   border: 3px solid #ffffff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
   cursor: pointer;

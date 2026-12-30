@@ -43,7 +43,7 @@ export interface RoomConfig {
 }
 
 export const DEFAULT_ROOM_CONFIG: RoomConfig = {
-  roomName: '一起吃饼干局',
+  roomName: '一起吃饼干',
   maxPlayers: 9,
   initialChips: 520,
   smallBlind: 10,
@@ -256,14 +256,14 @@ export const AVATAR_PRESETS = [
 ] as const;
 
 export const HAND_CATEGORY_LABELS_ZH: Record<HandCategory, string> = {
-  high_card: '高牌',
-  one_pair: '一对',
-  two_pair: '两对',
-  three_of_a_kind: '三条',
-  straight: '顺子',
-  flush: '同花',
-  full_house: '葫芦',
-  four_of_a_kind: '四条',
-  straight_flush: '同花顺',
-  royal_flush: '皇家同花顺',
+  high_card: '单块比大',
+  one_pair: '一对曲奇',
+  two_pair: '双对拼盘',
+  three_of_a_kind: '三连曲奇',
+  straight: '阶梯连号',
+  flush: '纯享同口味',
+  full_house: '三加二礼盒',
+  four_of_a_kind: '四连曲奇',
+  straight_flush: '同味连号礼盒',
+  royal_flush: '至尊同味礼盒',
 };

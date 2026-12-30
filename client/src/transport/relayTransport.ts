@@ -710,7 +710,7 @@ export class RelayRoomTransport implements RoomTransport {
         this.emitHostStatus({
           offline: true,
           closed: false,
-          reason: '房主已离线或关闭了网页，当前牌局无法继续推进',
+          reason: '房主已离线或关闭了网页，当前房间无法继续推进',
         });
       }
     }, 4000);

@@ -108,18 +108,18 @@ export function HomePage({
       return;
     }
     if (bigBlind < smallBlind) {
-      setLocalError('大盲饼干数不能小于小盲饼干数');
+      setLocalError('大垫饼干数不能小于小垫饼干数');
       return;
     }
     if (initialChips < bigBlind * 2) {
-      setLocalError(`每人初始饼干至少需要达到大盲的 2 倍（${bigBlind * 2} 块）`);
+      setLocalError(`每人初始饼干至少需要达到大垫的 2 倍（${bigBlind * 2} 块）`);
       return;
     }
     setLocalError(null);
     saveProfile({ nickname: cleanName, avatar });
 
     const config: RoomConfig = {
-      roomName: roomName.trim() || '一起吃饼干局',
+      roomName: roomName.trim() || '一起吃饼干',
       maxPlayers,
       initialChips,
       smallBlind,
@@ -153,25 +153,25 @@ export function HomePage({
   const displayError = localError || errorMessage;
 
   return (
-    <div className="min-h-full bg-gradient-to-b from-[#E7F5EE] via-[#EFF8F4] to-[#E2F2EA] px-4 py-6 sm:py-10 flex flex-col items-center">
+    <div className="min-h-full bg-gradient-to-b from-[#FFFBF4] via-[#FDF3E6] to-[#F6E4CE] px-4 py-6 sm:py-10 flex flex-col items-center">
       <div className="w-full max-w-lg">
         {/* Brand Header */}
         <div className="text-center mb-6">
           <div className="flex items-center justify-center gap-2.5">
-            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-slate-800">
-              一起<span className="text-emerald-600">吃饼干</span> 🍪
+            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-amber-950">
+              一起<span className="text-amber-600">吃饼干</span> 🍪
             </h1>
             <button
               type="button"
               onClick={() => setRulesOpen(true)}
-              className="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1.5 text-xs font-extrabold text-emerald-700 shadow-sm border border-emerald-100 hover:bg-emerald-50 active:scale-95 transition"
+              className="inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1.5 text-xs font-extrabold text-amber-800 shadow-sm border border-amber-200 hover:bg-amber-50 active:scale-95 transition"
             >
               <BookOpen className="w-3.5 h-3.5" />
-              规则
+              玩法
             </button>
           </div>
-          <p className="mt-1.5 text-sm text-slate-500">
-            开好友房分享链接，迈阿密曲奇自动发牌
+          <p className="mt-1.5 text-sm text-amber-900/65">
+            开好友房分享链接，迈阿密曲奇风味卡派对
           </p>
         </div>
 
@@ -184,7 +184,7 @@ export function HomePage({
             </div>
             {IS_P2P_MODE ? (
               <div className="mt-1 text-xs text-amber-800">
-                输入昵称后点击下方按钮，即可直连房主牌桌开玩！
+                输入昵称后点击下方按钮，即可直连房主烘焙桌开玩！
               </div>
             ) : preview?.exists ? (
               <div className="mt-1 text-xs text-amber-800">
@@ -229,7 +229,7 @@ export function HomePage({
               <input
                 type="text"
                 maxLength={16}
-                placeholder="输入你的牌桌昵称（如：老王）"
+                placeholder="输入你的昵称（如：曲奇小王）"
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
                 className="flex-1 rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-2.5 text-sm font-bold text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
@@ -344,10 +344,10 @@ export function HomePage({
                 />
               </div>
 
-              {/* Small Blind / Big Blind */}
+              {/* Small Blind / Big Blind -> 小垫 / 大垫 */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-bold text-slate-500">初始小盲 / 大盲（饼干）</label>
+                  <label className="text-xs font-bold text-slate-500">起步底盘（小垫 / 大垫）</label>
                   <div className="flex gap-1">
                     {[
                       [5, 10],
@@ -376,7 +376,7 @@ export function HomePage({
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                      小盲
+                      小垫
                     </span>
                     <input
                       type="number"
@@ -392,7 +392,7 @@ export function HomePage({
                   </div>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                      大盲
+                      大垫
                     </span>
                     <input
                       type="number"
@@ -409,7 +409,7 @@ export function HomePage({
               <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3">
                 <label className="block text-xs font-bold text-slate-600 mb-2 flex items-center gap-1">
                   <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-                  盲注变化模式
+                  底盘变化模式
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -421,7 +421,7 @@ export function HomePage({
                         : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'
                     }`}
                   >
-                    全程固定盲注
+                    全程固定底盘
                   </button>
                   <button
                     type="button"
@@ -432,13 +432,13 @@ export function HomePage({
                         : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'
                     }`}
                   >
-                    每 N 轮翻倍升盲
+                    每 N 轮翻倍升盘
                   </button>
                 </div>
 
                 {blindMode === 'escalating' && (
                   <div className="mt-2.5 flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
-                    <span className="text-xs font-bold text-slate-500">升盲间隔</span>
+                    <span className="text-xs font-bold text-slate-500">升盘间隔</span>
                     <div className="flex items-center gap-1.5">
                       {[5, 10, 15].map((n) => (
                         <button
@@ -474,7 +474,7 @@ export function HomePage({
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-bold text-slate-500 flex items-center gap-1">
                     <Repeat className="w-3.5 h-3.5 text-emerald-600" />
-                    房间游戏轮数（手数）
+                    房间游戏轮数
                   </label>
                   <div className="flex gap-1">
                     {[10, 20, 30, 50].map((n) => (
@@ -538,7 +538,7 @@ export function HomePage({
                       允许房主补充饼干
                     </div>
                     <div className="text-[11px] text-amber-800/80 leading-snug mt-0.5">
-                      饼干吃光默认观战，房主可随时给其补充饼干并在下一手回归
+                      饼干吃光默认旁观，房主可随时给其补充饼干并在下一轮回归
                     </div>
                   </div>
                 </label>
@@ -554,9 +554,9 @@ export function HomePage({
                     className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-400"
                   >
                     <option value={0}>不限时（轻松好友局）</option>
-                    <option value={30}>30 秒（超时过牌/弃牌）</option>
-                    <option value={45}>45 秒（超时过牌/弃牌）</option>
-                    <option value={60}>60 秒（超时过牌/弃牌）</option>
+                    <option value={30}>30 秒（超时先等等/不要了）</option>
+                    <option value={45}>45 秒（超时先等等/不要了）</option>
+                    <option value={60}>60 秒（超时先等等/不要了）</option>
                   </select>
                 </div>
               </div>
@@ -595,16 +595,16 @@ export function HomePage({
                 disabled={connecting}
                 className="w-full rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 py-3.5 text-base font-black text-white shadow-lg shadow-emerald-500/20 active:border-b-0 active:translate-y-0.5 transition disabled:opacity-50"
               >
-                {connecting ? '正在进入房间…' : '立即加入牌桌'}
+                {connecting ? '正在进入房间…' : '立即加入烘焙桌'}
               </button>
             </form>
           )}
         </div>
 
-        <p className="mt-4 text-center text-[11px] text-slate-400">
+        <p className="mt-4 text-center text-[11px] text-amber-900/50">
           {IS_P2P_MODE
-            ? '支持 2~9 人迈阿密曲奇 · 好友直连免服务器 · 对局中房主请保持网页开启'
-            : '支持 2~9 人迈阿密曲奇 · 服务端权威发牌 · 断线刷新自动重连'}
+            ? '支持 2~9 人迈阿密曲奇派对 · 好友直连免服务器 · 进行中房主请保持网页开启'
+            : '支持 2~9 人迈阿密曲奇派对 · 服务端实时同步 · 断线刷新自动重连'}
         </p>
         <p className="mt-1 text-center text-[10px] text-slate-400/80">
           本应用仅用于好友休闲娱乐，游戏内饼干仅为虚拟计分，严禁用于任何违法违规用途

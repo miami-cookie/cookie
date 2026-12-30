@@ -5,21 +5,21 @@ function formatLastAction(action?: PlayerLastAction): { text: string; tone: stri
   if (!action) return null;
   switch (action.type) {
     case 'fold':
-      return { text: '弃牌', tone: 'bg-slate-200/90 text-slate-600' };
+      return { text: '不要了', tone: 'bg-stone-200/90 text-stone-600' };
     case 'check':
-      return { text: '过牌', tone: 'bg-emerald-100 text-emerald-700' };
+      return { text: '先等等', tone: 'bg-emerald-100 text-emerald-700' };
     case 'call':
-      return { text: `跟注 ${action.amount ?? ''}`, tone: 'bg-sky-100 text-sky-700' };
+      return { text: `跟同份 ${action.amount ?? ''}`, tone: 'bg-sky-100 text-sky-700' };
     case 'bet':
-      return { text: `下注 ${action.amount ?? ''}`, tone: 'bg-amber-100 text-amber-800' };
+      return { text: `放饼干 ${action.amount ?? ''}`, tone: 'bg-amber-100 text-amber-800' };
     case 'raise':
-      return { text: `加注 ${action.amount ?? ''}`, tone: 'bg-amber-200 text-amber-900' };
+      return { text: `再加料 ${action.amount ?? ''}`, tone: 'bg-amber-200 text-amber-900' };
     case 'all_in':
-      return { text: 'ALL-IN', tone: 'bg-rose-500 text-white' };
+      return { text: '全端上!', tone: 'bg-rose-500 text-white' };
     case 'post_sb':
-      return { text: `小盲 ${action.amount ?? ''}`, tone: 'bg-sky-50 text-sky-700' };
+      return { text: `小垫 ${action.amount ?? ''}`, tone: 'bg-sky-50 text-sky-700' };
     case 'post_bb':
-      return { text: `大盲 ${action.amount ?? ''}`, tone: 'bg-violet-50 text-violet-700' };
+      return { text: `大垫 ${action.amount ?? ''}`, tone: 'bg-violet-50 text-violet-700' };
     default:
       return null;
   }
@@ -157,21 +157,24 @@ export function SeatNode({
           </div>
         </div>
 
-        {/* Position Pills (D / SB / BB) */}
+        {/* Position Pills (主厨 / 小垫 / 大垫) */}
         <div className="absolute -top-2 right-0.5 sm:-top-2.5 sm:right-1.5 flex items-center gap-0.5">
           {player.isDealer && (
-            <span className="flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-amber-400 text-[8px] sm:text-[10px] font-black text-amber-950 shadow border border-white">
-              D
+            <span
+              title="主厨"
+              className="flex h-4 w-4 sm:h-5 sm:w-5 items-center justify-center rounded-full bg-amber-400 text-[8px] sm:text-[10px] font-black text-amber-950 shadow border border-white"
+            >
+              厨
             </span>
           )}
           {player.isSmallBlind && (
             <span className="rounded-full bg-sky-500 px-1 sm:px-1.5 py-0.2 sm:py-0.5 text-[8px] sm:text-[9px] font-bold text-white shadow border border-white leading-tight">
-              SB
+              小垫
             </span>
           )}
           {player.isBigBlind && (
             <span className="rounded-full bg-violet-500 px-1 sm:px-1.5 py-0.2 sm:py-0.5 text-[8px] sm:text-[9px] font-bold text-white shadow border border-white leading-tight">
-              BB
+              大垫
             </span>
           )}
         </div>
@@ -197,7 +200,7 @@ export function SeatNode({
         ) : null}
 
         {player.currentBet > 0 && !player.wonAmount && !actionAlreadyShowsBet && (
-          <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-950/75 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-amber-300 backdrop-blur-xs whitespace-nowrap">
+          <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-900/80 px-1.5 sm:px-2 py-0.5 text-[9px] sm:text-[10px] font-bold text-amber-100 backdrop-blur-xs whitespace-nowrap">
             <span>🍪</span>
             <span>{player.currentBet}</span>
           </span>

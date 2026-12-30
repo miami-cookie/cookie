@@ -71,7 +71,7 @@ export function validateRoomConfig(raw: Partial<RoomConfig>): RoomConfig {
     ? Number(raw.turnTimeoutSec)
     : Math.max(0, Math.min(180, Math.floor(Number(raw.turnTimeoutSec ?? 0))));
   const roomName =
-    filterSensitiveText((raw.roomName ?? '一起吃饼干局').trim().slice(0, 24)) || '一起吃饼干局';
+    filterSensitiveText((raw.roomName ?? '一起吃饼干').trim().slice(0, 24)) || '一起吃饼干';
 
   return {
     roomName,
@@ -249,8 +249,8 @@ export class PokerTableEngine {
     this.players.set(player.id, player);
     this.addLog(
       seatedNow
-        ? `${player.nickname} 加入了牌桌（${seat! + 1} 号位）`
-        : `${player.nickname} 进入了房间（观战中）`,
+        ? `${player.nickname} 加入了烘焙桌（${seat! + 1} 号位）`
+        : `${player.nickname} 进入了房间（旁观中）`,
       'system'
     );
     return player;
@@ -275,7 +275,7 @@ export class PokerTableEngine {
 
     const seat = this.findFirstFreeSeat(preferredSeat);
     if (seat === null) {
-      return { ok: false, error: '牌桌已满，暂时只能观战' };
+      return { ok: false, error: '烘焙桌已满，暂时只能旁观' };
     }
 
     if (this.phase === 'lobby') {
@@ -291,7 +291,7 @@ export class PokerTableEngine {
 
     // Mid-game: reserve seat for next hand
     player.pendingJoinSeat = seat;
-    this.addLog(`${player.nickname} 预约了 ${seat + 1} 号位，将在下一手入座`, 'system');
+    this.addLog(`${player.nickname} 预约了 ${seat + 1} 号位，将在下一轮入座`, 'system');
     return { ok: true };
   }
 
@@ -342,13 +342,13 @@ export class PokerTableEngine {
 
     const cleanAmount = Math.floor(Number(amount));
     if (!Number.isFinite(cleanAmount) || cleanAmount < this.config.bigBlind) {
-      return { ok: false, error: `补充饼干数不能低于大盲（${this.config.bigBlind}）` };
+      return { ok: false, error: `补充饼干数不能低于大垫（${this.config.bigBlind}）` };
     }
 
     if (this.phase === 'playing') {
       target.pendingRebuyAmount += cleanAmount;
       this.addLog(
-        `房主为 ${target.nickname} 补充 ${cleanAmount} 块饼干（下一手自动上桌）`,
+        `房主为 ${target.nickname} 补充 ${cleanAmount} 块饼干（下一轮自动上桌）`,
         'rebuy'
       );
       return { ok: true };
@@ -357,7 +357,7 @@ export class PokerTableEngine {
     // Apply immediately between hands (hand_result or paused_for_rebuy or lobby)
     const seat = this.findFirstFreeSeat(target.lastSeatIndex);
     if (seat === null) {
-      return { ok: false, error: '牌桌已满，暂无空位可供回归' };
+      return { ok: false, error: '烘焙桌已满，暂无空位可供回归' };
     }
     target.chips += cleanAmount;
     target.totalBuyIn += cleanAmount;
@@ -488,7 +488,7 @@ export class PokerTableEngine {
 
     if (prevBlinds && blinds.bigBlind > prevBlinds.bigBlind) {
       this.addLog(
-        `盲注升级！当前小盲/大盲：${blinds.smallBlind} / ${blinds.bigBlind}`,
+        `底盘升级！当前小垫/大垫：${blinds.smallBlind} / ${blinds.bigBlind}`,
         'system'
       );
     }
@@ -544,7 +544,7 @@ export class PokerTableEngine {
     this.minRaiseIncrement = blinds.bigBlind;
 
     this.addLog(
-      `第 ${this.handNumber} 手开始（盲注 ${blinds.smallBlind}/${blinds.bigBlind}），${sbPlayer.nickname} 小盲 ${sbPosted}，${bbPlayer.nickname} 大盲 ${bbPosted}`,
+      `第 ${this.handNumber} 轮开始（底盘 ${blinds.smallBlind}/${blinds.bigBlind}），${sbPlayer.nickname} 小垫 ${sbPosted}，${bbPlayer.nickname} 大垫 ${bbPosted}`,
       'deal'
     );
 
@@ -677,7 +677,7 @@ export class PokerTableEngine {
       return { ok: false, error: '当前不在对局行动阶段' };
     }
     if (this.autoRunoutPending) {
-      return { ok: false, error: '正在自动发公共牌，请稍候' };
+      return { ok: false, error: '正在自动出炉公共风味卡，请稍候' };
     }
     if (this.turnPlayerId !== playerId) {
       return { ok: false, error: '还没轮到你行动' };
@@ -697,22 +697,22 @@ export class PokerTableEngine {
         player.hasActedThisStreet = true;
         player.lastActedRaiseVersion = this.raiseVersion;
         player.lastAction = { type: 'fold' };
-        this.addLog(`${player.nickname} 弃牌`, 'action');
+        this.addLog(`${player.nickname} 不要了`, 'action');
         break;
       }
       case 'check': {
         if (!options.canCheck) {
-          return { ok: false, error: `当前需要跟注 ${toCall}，不能过牌` };
+          return { ok: false, error: `当前需要跟同份 ${toCall}，不能先等等` };
         }
         player.hasActedThisStreet = true;
         player.lastActedRaiseVersion = this.raiseVersion;
         player.lastAction = { type: 'check' };
-        this.addLog(`${player.nickname} 过牌`, 'action');
+        this.addLog(`${player.nickname} 先等等`, 'action');
         break;
       }
       case 'call': {
         if (toCall <= 0) {
-          return { ok: false, error: '当前无需跟注，请选择过牌' };
+          return { ok: false, error: '当前无需补齐，请选择先等等' };
         }
         const paid = Math.min(toCall, player.chips);
         player.chips -= paid;
@@ -723,22 +723,22 @@ export class PokerTableEngine {
         if (player.chips === 0) {
           player.status = 'all_in';
           player.lastAction = { type: 'all_in', amount: player.currentBet };
-          this.addLog(`${player.nickname} 跟注全下（${player.currentBet}）`, 'action');
+          this.addLog(`${player.nickname} 全端上（${player.currentBet}）`, 'action');
         } else {
           player.lastAction = { type: 'call', amount: paid };
-          this.addLog(`${player.nickname} 跟注 ${paid}`, 'action');
+          this.addLog(`${player.nickname} 跟同份 ${paid}`, 'action');
         }
         break;
       }
       case 'bet': {
         if (!options.canBet) {
-          return { ok: false, error: '当前不能下注，请选择加注或全下' };
+          return { ok: false, error: '当前请选择再加料或全端上' };
         }
         const desired = Math.floor(Number(targetBetAmount));
         if (!Number.isFinite(desired) || desired < options.minRaiseTo || desired > options.maxRaiseTo) {
           return {
             ok: false,
-            error: `下注饼干数需在 ${options.minRaiseTo} 到 ${options.maxRaiseTo} 之间`,
+            error: `放入饼干数需在 ${options.minRaiseTo} 到 ${options.maxRaiseTo} 之间`,
           };
         }
         const added = desired - player.currentBet;
@@ -754,22 +754,22 @@ export class PokerTableEngine {
         if (player.chips === 0) {
           player.status = 'all_in';
           player.lastAction = { type: 'all_in', amount: desired };
-          this.addLog(`${player.nickname} 全下 ${desired}`, 'action');
+          this.addLog(`${player.nickname} 全端上 ${desired}`, 'action');
         } else {
           player.lastAction = { type: 'bet', amount: desired };
-          this.addLog(`${player.nickname} 下注 ${desired}`, 'action');
+          this.addLog(`${player.nickname} 放饼干 ${desired}`, 'action');
         }
         break;
       }
       case 'raise': {
         if (!options.canRaise) {
-          return { ok: false, error: '当前无法加注' };
+          return { ok: false, error: '当前无法再加料' };
         }
         const desired = Math.floor(Number(targetBetAmount));
         if (!Number.isFinite(desired) || desired < options.minRaiseTo || desired > options.maxRaiseTo) {
           return {
             ok: false,
-            error: `加注目标饼干数需在 ${options.minRaiseTo} 到 ${options.maxRaiseTo} 之间`,
+            error: `加料目标饼干数需在 ${options.minRaiseTo} 到 ${options.maxRaiseTo} 之间`,
           };
         }
         const raiseDiff = desired - this.currentBetToMatch;
@@ -786,10 +786,10 @@ export class PokerTableEngine {
         if (player.chips === 0) {
           player.status = 'all_in';
           player.lastAction = { type: 'all_in', amount: desired };
-          this.addLog(`${player.nickname} 加注全下至 ${desired}`, 'action');
+          this.addLog(`${player.nickname} 加料全端上至 ${desired}`, 'action');
         } else {
           player.lastAction = { type: 'raise', amount: desired };
-          this.addLog(`${player.nickname} 加注至 ${desired}`, 'action');
+          this.addLog(`${player.nickname} 再加料至 ${desired}`, 'action');
         }
         break;
       }
@@ -826,7 +826,7 @@ export class PokerTableEngine {
 
         player.hasActedThisStreet = true;
         player.lastActedRaiseVersion = this.raiseVersion;
-        this.addLog(`${player.nickname} 全下（${newTotal}）`, 'action');
+        this.addLog(`${player.nickname} 全端上（${newTotal}）`, 'action');
         break;
       }
       default:
@@ -958,19 +958,19 @@ export class PokerTableEngine {
       const flop = [this.deck.pop()!, this.deck.pop()!, this.deck.pop()!];
       this.communityCards.push(...flop);
       this.street = 'flop';
-      this.addLog(`翻牌（Flop）：${flop.map(formatCard).join(' ')}`, 'deal');
+      this.addLog(`第一炉出锅：${flop.map(formatCard).join(' ')}`, 'deal');
     } else if (this.street === 'flop') {
       this.deck.pop();
       const turn = this.deck.pop()!;
       this.communityCards.push(turn);
       this.street = 'turn';
-      this.addLog(`转牌（Turn）：${formatCard(turn)}`, 'deal');
+      this.addLog(`第二炉加料：${formatCard(turn)}`, 'deal');
     } else if (this.street === 'turn') {
       this.deck.pop();
       const river = this.deck.pop()!;
       this.communityCards.push(river);
       this.street = 'river';
-      this.addLog(`河牌（River）：${formatCard(river)}`, 'deal');
+      this.addLog(`终炉出锅：${formatCard(river)}`, 'deal');
     }
   }
 
@@ -1038,7 +1038,7 @@ export class PokerTableEngine {
           ]
         : [];
 
-    this.addLog(`${winner.nickname} 赢得饼干池 ${totalPotWon} 块（其余玩家弃牌）`, 'win');
+    this.addLog(`${winner.nickname} 抱走共享盘 ${totalPotWon} 块饼干（其余玩家不要了）`, 'win');
     this.finalizeHandResult(true, payouts, [winner.id]);
   }
 
@@ -1101,10 +1101,10 @@ export class PokerTableEngine {
     }
 
     for (const payout of payouts) {
-      const potLabel = payout.potIndex === 0 ? '主池' : `边池${payout.potIndex}`;
+      const potLabel = payout.potIndex === 0 ? '主盘' : `分盘${payout.potIndex}`;
       const handText = payout.handLabelZh ? `（${payout.handLabelZh}）` : '';
       this.addLog(
-        `${payout.winnerNames.join('、')} 赢得${potLabel} ${payout.amount} 块饼干${handText}`,
+        `${payout.winnerNames.join('、')} 抱走${potLabel} ${payout.amount} 块饼干${handText}`,
         'win'
       );
     }
@@ -1155,7 +1155,7 @@ export class PokerTableEngine {
     this.revealedPlayerIds.add(playerId);
     const p = this.players.get(playerId);
     if (p) {
-      this.addLog(`${p.nickname} 亮出了底牌：${p.holeCards.map(formatCard).join(' ')}`, 'system');
+      this.addLog(`${p.nickname} 晒出了私藏卡：${p.holeCards.map(formatCard).join(' ')}`, 'system');
     }
     return true;
   }

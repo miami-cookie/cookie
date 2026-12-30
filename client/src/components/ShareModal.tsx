@@ -12,7 +12,7 @@ interface ShareModalProps {
 export function ShareModal({ roomCode, roomName, onClose }: ShareModalProps) {
   const [copiedType, setCopiedType] = useState<'link' | 'invite' | 'code' | null>(null);
   const shareUrl = buildRoomShareUrl(roomCode);
-  const inviteText = `🍪 来一起吃饼干啦！迈阿密曲奇「${roomName}」已开桌\n房间号：${roomCode}\n手机/电脑点开即玩：${shareUrl}`;
+  const inviteText = `🍪 来一起吃饼干啦！迈阿密曲奇「${roomName}」已开炉\n房间号：${roomCode}\n手机/电脑点开即玩：${shareUrl}`;
 
   const handleCopy = async (text: string, type: 'link' | 'invite' | 'code') => {
     const ok = await copyTextWithFallback(text);

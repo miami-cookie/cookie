@@ -29,7 +29,7 @@ export function SettlementModal({
           </div>
           <h2 className="text-xl font-black text-slate-800">🍪 本场饼干排行榜</h2>
           <p className="text-xs font-medium text-slate-500 mt-0.5">
-            {roomName} · 共完成 {handsPlayed} 手对局
+            {roomName} · 共完成 {handsPlayed} 轮烘焙比拼
           </p>
         </div>
 
@@ -79,7 +79,7 @@ export function SettlementModal({
                     {entry.netProfit.toLocaleString()}
                   </div>
                   <div className="text-[10px] font-bold text-slate-400">
-                    赢 {entry.handsWon} 手
+                    抱走 {entry.handsWon} 轮
                   </div>
                 </div>
               </div>
