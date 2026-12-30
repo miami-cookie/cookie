@@ -108,13 +108,13 @@ export function PlayingCard({
 
   return (
     <div
-      className={`${sizeCls} ${flavor.bg} ${flavor.text} animate-card-pop relative flex shrink-0 select-none flex-col items-center justify-between py-1 px-0.5 sm:py-1.5 sm:px-1 font-black border-2 transition-all shadow-[0_3px_0_rgba(120,68,24,0.12),0_4px_10px_rgba(120,68,24,0.10)] ${
+      className={`${sizeCls} ${flavor.bg} ${flavor.text} animate-card-pop relative flex shrink-0 select-none flex-col items-center justify-center gap-0.5 sm:gap-1 px-0.5 sm:px-1 font-black border-2 transition-all shadow-[0_3px_0_rgba(120,68,24,0.12),0_4px_10px_rgba(120,68,24,0.10)] ${
         highlighted
           ? 'border-amber-400 ring-2 ring-amber-400 -translate-y-1.5 shadow-[0_6px_16px_rgba(245,158,11,0.45)]'
           : flavor.border
       } ${dimmed ? 'opacity-45 grayscale-[30%]' : ''} ${className}`}
     >
-      {/* Top bold rank pill */}
+      {/* Top bold rank */}
       <span
         className={`leading-none tracking-tight ${
           size === 'xs'
@@ -122,8 +122,8 @@ export function PlayingCard({
             : size === 'sm'
               ? 'text-xs sm:text-sm'
               : size === 'md'
-                ? 'text-sm sm:text-lg'
-                : 'text-base sm:text-xl'
+                ? 'text-base sm:text-xl'
+                : 'text-lg sm:text-2xl'
         }`}
       >
         {rankText}
@@ -137,21 +137,12 @@ export function PlayingCard({
             : size === 'sm'
               ? 'text-base sm:text-lg'
               : size === 'md'
-                ? 'text-lg sm:text-2xl'
-                : 'text-xl sm:text-3xl'
+                ? 'text-xl sm:text-3xl'
+                : 'text-2xl sm:text-4xl'
         }`}
       >
         {flavor.emoji}
       </span>
-
-      {/* Bottom flavor label tag on md/lg */}
-      {(size === 'md' || size === 'lg') && (
-        <span
-          className={`${flavor.pillBg} rounded-full px-1.5 py-[1px] text-[8px] sm:text-[9px] font-extrabold leading-tight`}
-        >
-          {flavor.label}
-        </span>
-      )}
     </div>
   );
 }
