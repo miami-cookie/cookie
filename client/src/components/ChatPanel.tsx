@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChatMessage } from '@shared/types';
-import { MessageCircle, Send, X } from 'lucide-react';
+import { MessageCircle, Send, Volume2, X } from 'lucide-react';
+import { voicePlayer, type PlayingVoiceInfo } from '../utils/voice';
 
 const QUICK_PHRASES = [
   '哈哈 😂',
@@ -14,11 +15,18 @@ const QUICK_PHRASES = [
 interface ChatPanelProps {
   messages: ChatMessage[];
   selfId: string;
+  playingVoice: PlayingVoiceInfo | null;
   onSend: (text: string) => void;
   onClose: () => void;
 }
 
-export function ChatPanel({ messages, selfId, onSend, onClose }: ChatPanelProps) {
+export function ChatPanel({
+  messages,
+  selfId,
+  playingVoice,
+  onSend,
+  onClose,
+}: ChatPanelProps) {
   const [text, setText] = useState('');
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -85,15 +93,35 @@ export function ChatPanel({ messages, selfId, onSend, onClose }: ChatPanelProps)
                       <span>{msg.senderName}</span>
                       <span>{timeStr}</span>
                     </div>
-                    <div
-                      className={`rounded-2xl px-3 py-1.5 text-xs sm:text-sm leading-relaxed break-words shadow-2xs ${
-                        isSelf
-                          ? 'bg-emerald-500 text-white rounded-br-sm'
-                          : 'bg-white text-slate-700 border border-slate-100 rounded-bl-sm'
-                      }`}
-                    >
-                      {msg.text}
-                    </div>
+                    {msg.audioDurationSec ? (
+                      <button
+                        type="button"
+                        onClick={() => voicePlayer.replayClip(msg.id)}
+                        disabled={!voicePlayer.hasClip(msg.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-2xl px-3 py-1.5 text-xs sm:text-sm font-bold shadow-2xs transition active:scale-95 disabled:opacity-55 ${
+                          isSelf
+                            ? 'bg-amber-600 text-white rounded-br-sm'
+                            : 'bg-white text-amber-950 border border-amber-200 rounded-bl-sm'
+                        } ${playingVoice?.messageId === msg.id ? 'ring-2 ring-amber-400 animate-pulse' : ''}`}
+                      >
+                        <Volume2 className="w-4 h-4 shrink-0" />
+                        <span>
+                          {playingVoice?.messageId === msg.id
+                            ? `播放中 ${msg.audioDurationSec}"`
+                            : `语音 ${msg.audioDurationSec}"`}
+                        </span>
+                      </button>
+                    ) : (
+                      <div
+                        className={`rounded-2xl px-3 py-1.5 text-xs sm:text-sm leading-relaxed break-words shadow-2xs ${
+                          isSelf
+                            ? 'bg-amber-600 text-white rounded-br-sm'
+                            : 'bg-white text-slate-700 border border-slate-100 rounded-bl-sm'
+                        }`}
+                      >
+                        {msg.text}
+                      </div>
+                    )}
                   </div>
                 </div>
               );

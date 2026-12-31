@@ -61,10 +61,10 @@ const RANK_TEXT: Record<Rank, string> = {
 };
 
 const SUIT_SYMBOL: Record<Suit, string> = {
-  spades: '🍫',
-  hearts: '🍓',
-  diamonds: '🍋',
-  clubs: '🍵',
+  spades: '♠',
+  hearts: '♥',
+  diamonds: '♦',
+  clubs: '♣',
 };
 
 export function formatCard(card: Card): string {

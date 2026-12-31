@@ -16,47 +16,52 @@ const RANK_LABELS: Record<Rank, string> = {
   14: 'A',
 };
 
-export interface CookieFlavorMeta {
-  emoji: string;
+export interface CardSuitMeta {
+  symbol: string;
   label: string;
   bg: string;
+  textureCls: string;
   border: string;
+  innerBorder: string;
   text: string;
-  pillBg: string;
 }
 
-export const FLAVOR_META: Record<Suit, CookieFlavorMeta> = {
+export const SUIT_META: Record<Suit, CardSuitMeta> = {
   spades: {
-    emoji: '🍫',
-    label: '可可',
-    bg: 'bg-[#FBF3EB]',
-    border: 'border-[#D9B696]',
-    text: 'text-[#6B3E26]',
-    pillBg: 'bg-[#F0DEC9]',
+    symbol: '♠',
+    label: '黑桃',
+    bg: 'bg-[#FFFDF9]',
+    textureCls: 'card-face-texture',
+    border: 'border-[#DFCCB7]',
+    innerBorder: 'border-amber-900/10',
+    text: 'text-[#2B211C]',
   },
   hearts: {
-    emoji: '🍓',
-    label: '草莓',
-    bg: 'bg-[#FFF1F4]',
-    border: 'border-[#FBC2CE]',
-    text: 'text-[#BE123C]',
-    pillBg: 'bg-[#FFE0E8]',
+    symbol: '♥',
+    label: '红心',
+    bg: 'bg-[#FFFDFC]',
+    textureCls: 'card-face-texture-red',
+    border: 'border-[#F3C6CE]',
+    innerBorder: 'border-rose-400/15',
+    text: 'text-rose-600',
   },
   clubs: {
-    emoji: '🍵',
-    label: '抹茶',
-    bg: 'bg-[#EEFBF4]',
-    border: 'border-[#9CE0BE]',
-    text: 'text-[#047857]',
-    pillBg: 'bg-[#D2F4E3]',
+    symbol: '♣',
+    label: '梅花',
+    bg: 'bg-[#FFFDF9]',
+    textureCls: 'card-face-texture',
+    border: 'border-[#DFCCB7]',
+    innerBorder: 'border-amber-900/10',
+    text: 'text-[#2B211C]',
   },
   diamonds: {
-    emoji: '🍋',
-    label: '柠檬',
-    bg: 'bg-[#FFFBEB]',
-    border: 'border-[#F7D774]',
-    text: 'text-[#B45309]',
-    pillBg: 'bg-[#FEF0B8]',
+    symbol: '♦',
+    label: '方片',
+    bg: 'bg-[#FFFDFC]',
+    textureCls: 'card-face-texture-red',
+    border: 'border-[#F3C6CE]',
+    innerBorder: 'border-rose-400/15',
+    text: 'text-rose-600',
   },
 };
 
@@ -77,8 +82,7 @@ const SIZE_CLASSES = {
 };
 
 /**
- * Dessert Flavor Card: rounded pastel cookie-flavor card using 🍫🍓🍵🍋
- * with clean rank display (completely distinct from casino poker cards).
+ * Textured warm artisan card with classic ♠ ♥ ♦ ♣ suit logos and subtle linen/dot pattern.
  */
 export function PlayingCard({
   card,
@@ -103,20 +107,32 @@ export function PlayingCard({
     );
   }
 
-  const flavor = FLAVOR_META[card.suit];
+  const meta = SUIT_META[card.suit];
   const rankText = RANK_LABELS[card.rank];
 
   return (
     <div
-      className={`${sizeCls} ${flavor.bg} ${flavor.text} animate-card-pop relative flex shrink-0 select-none flex-col items-center justify-center gap-0.5 sm:gap-1 px-0.5 sm:px-1 font-black border-2 transition-all shadow-[0_3px_0_rgba(120,68,24,0.12),0_4px_10px_rgba(120,68,24,0.10)] ${
+      className={`${sizeCls} ${meta.bg} ${meta.textureCls} ${meta.text} animate-card-pop relative flex shrink-0 select-none flex-col items-center justify-center gap-0.5 sm:gap-1 px-0.5 sm:px-1 font-black border-2 transition-all shadow-[0_3px_0_rgba(120,68,24,0.12),0_4px_10px_rgba(120,68,24,0.10)] ${
         highlighted
           ? 'border-amber-400 ring-2 ring-amber-400 -translate-y-1.5 shadow-[0_6px_16px_rgba(245,158,11,0.45)]'
-          : flavor.border
+          : meta.border
       } ${dimmed ? 'opacity-45 grayscale-[30%]' : ''} ${className}`}
     >
-      {/* Top bold rank */}
+      {/* Delicate inner hairline frame */}
+      <div
+        className={`pointer-events-none absolute inset-[2px] sm:inset-[3px] rounded-[calc(inherit-2px)] border ${meta.innerBorder}`}
+      />
+
+      {/* Subtle corner watermark suit on md/lg */}
+      {(size === 'md' || size === 'lg') && (
+        <span className="pointer-events-none absolute top-0.5 left-1 text-[9px] sm:text-[10px] opacity-35 leading-none">
+          {meta.symbol}
+        </span>
+      )}
+
+      {/* Bold rank */}
       <span
-        className={`leading-none tracking-tight ${
+        className={`relative z-10 leading-none tracking-tight ${
           size === 'xs'
             ? 'text-[10px] sm:text-xs'
             : size === 'sm'
@@ -129,11 +145,11 @@ export function PlayingCard({
         {rankText}
       </span>
 
-      {/* Center cookie flavor icon */}
+      {/* Crisp suit logo */}
       <span
-        className={`leading-none ${
+        className={`relative z-10 leading-none ${
           size === 'xs'
-            ? 'text-[11px] sm:text-sm'
+            ? 'text-xs sm:text-sm'
             : size === 'sm'
               ? 'text-base sm:text-lg'
               : size === 'md'
@@ -141,7 +157,7 @@ export function PlayingCard({
                 : 'text-2xl sm:text-4xl'
         }`}
       >
-        {flavor.emoji}
+        {meta.symbol}
       </span>
     </div>
   );

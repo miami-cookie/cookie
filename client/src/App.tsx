@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { PlayerActionType, RoomConfig, RoomStateView } from '@shared/types';
+import type {
+  PlayerActionType,
+  RoomConfig,
+  RoomStateView,
+  VoiceSendPayload,
+} from '@shared/types';
 import { HomePage } from './pages/HomePage';
 import { RoomPage } from './pages/RoomPage';
 import {
@@ -9,6 +14,7 @@ import {
 } from './transport';
 import type { HostStatusInfo } from './transport/types';
 import { clearRoomToken, getRoomToken, saveRoomToken } from './utils/session';
+import { voicePlayer } from './utils/voice';
 
 export default function App() {
   const [urlRoomCode, setUrlRoomCode] = useState<string | null>(() =>
@@ -26,6 +32,7 @@ export default function App() {
   });
 
   const activeRoomRef = useRef<string | null>(null);
+  const selfIdRef = useRef<string>('');
   const toastTimerRef = useRef<number | null>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -87,6 +94,7 @@ export default function App() {
     const offState = transport.onState((state) => {
       setRoomState(state);
       activeRoomRef.current = state.roomCode;
+      selfIdRef.current = state.selfId;
       setConnecting(false);
       setReconnecting(false);
       setActionPending(false);
@@ -94,6 +102,10 @@ export default function App() {
 
     const offHostStatus = transport.onHostStatus((status) => {
       setHostStatus(status);
+    });
+
+    const offVoice = transport.onVoiceClip((clip) => {
+      voicePlayer.handleIncomingClip(clip, selfIdRef.current);
     });
 
     const offReconnect = transport.onReconnectNeeded(() => {
@@ -121,6 +133,7 @@ export default function App() {
     return () => {
       offState();
       offHostStatus();
+      offVoice();
       offReconnect();
     };
   }, []);
@@ -213,6 +226,11 @@ export default function App() {
     if (!res.ok && res.error) showToast(res.error);
   };
 
+  const handleSendVoice = async (payload: VoiceSendPayload) => {
+    const res = await getRoomTransport().sendVoice(payload);
+    if (!res.ok && res.error) showToast(res.error);
+  };
+
   const handleLeaveRoom = () => {
     getRoomTransport().leaveRoom();
     navigateHome();
@@ -244,6 +262,8 @@ export default function App() {
         onResetGame={handleResetGame}
         onShowCards={handleShowCards}
         onSendChat={handleSendChat}
+        onSendVoice={handleSendVoice}
+        onShowToast={showToast}
         onLeaveRoom={handleLeaveRoom}
       />
     );

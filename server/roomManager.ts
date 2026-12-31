@@ -8,6 +8,8 @@ import type {
   ReconnectPayload,
   RoomAuthResponse,
   RoomConfig,
+  VoiceClipEvent,
+  VoiceSendPayload,
 } from '../shared/types.js';
 import { PokerTableEngine } from './engine/gameEngine.js';
 
@@ -486,6 +488,33 @@ export class RoomManager {
       if (res.ok) this.broadcastRoomState(ctx.room);
       cb?.(res);
     });
+
+    socket.on(
+      'room:voice',
+      (payload: VoiceSendPayload, cb?: (res: { ok: boolean; error?: string }) => void) => {
+        const ctx = this.getRoomAndPlayer(socket);
+        if (!ctx) return cb?.({ ok: false, error: '未加入房间' });
+        const res = ctx.room.engine.addVoiceMessage(
+          ctx.playerId,
+          payload?.audioDataUrl ?? '',
+          payload?.durationSec ?? 1
+        );
+        if (res.ok && res.message) {
+          const clip: VoiceClipEvent = {
+            messageId: res.message.id,
+            senderId: res.message.senderId,
+            senderName: res.message.senderName,
+            senderAvatar: res.message.senderAvatar,
+            audioDataUrl: payload.audioDataUrl,
+            durationSec: res.message.audioDurationSec ?? 1,
+            timestamp: res.message.timestamp,
+          };
+          this.io.to(ctx.room.engine.roomCode).emit('room:voice', clip);
+          this.broadcastRoomState(ctx.room);
+        }
+        cb?.({ ok: res.ok, error: res.error });
+      }
+    );
 
     socket.on(
       'game:action',

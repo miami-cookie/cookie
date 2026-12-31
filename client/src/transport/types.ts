@@ -7,6 +7,8 @@ import type {
   RoomAuthResponse,
   RoomConfig,
   RoomStateView,
+  VoiceClipEvent,
+  VoiceSendPayload,
 } from '@shared/types';
 
 export interface SimpleAck {
@@ -25,6 +27,7 @@ export interface RoomTransport {
   onState(listener: (state: RoomStateView) => void): () => void;
   onReconnectNeeded(listener: () => void): () => void;
   onHostStatus(listener: (status: HostStatusInfo) => void): () => void;
+  onVoiceClip(listener: (clip: VoiceClipEvent) => void): () => void;
   createRoom(payload: CreateRoomPayload): Promise<RoomAuthResponse>;
   joinRoom(payload: JoinRoomPayload): Promise<RoomAuthResponse>;
   reconnectRoom(payload: ReconnectPayload): Promise<RoomAuthResponse>;
@@ -38,5 +41,6 @@ export interface RoomTransport {
   resetGame(newConfig?: Partial<RoomConfig>): Promise<SimpleAck>;
   showCards(): Promise<{ ok: boolean }>;
   sendChat(text: string): Promise<SimpleAck>;
+  sendVoice(payload: VoiceSendPayload): Promise<SimpleAck>;
   leaveRoom(): void;
 }

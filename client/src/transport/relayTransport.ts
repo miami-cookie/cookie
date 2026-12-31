@@ -7,6 +7,8 @@ import type {
   RoomAuthResponse,
   RoomConfig,
   RoomStateView,
+  VoiceClipEvent,
+  VoiceSendPayload,
 } from '@shared/types';
 import { secureRandomInt } from '@engine/deck';
 import { PokerTableEngine } from '@engine/gameEngine';
@@ -30,7 +32,8 @@ type WireMessage =
   | { type: 'state'; state: RoomStateView }
   | { type: 'heartbeat'; clientId: string }
   | { type: 'host_ping'; ts: number }
-  | { type: 'host_closed'; reason: string };
+  | { type: 'host_closed'; reason: string }
+  | { type: 'voice'; clip: VoiceClipEvent };
 
 function randomHex(byteLen: number): string {
   const bytes = new Uint8Array(byteLen);
@@ -67,6 +70,7 @@ export class RelayRoomTransport implements RoomTransport {
   private stateListeners = new Set<(state: RoomStateView) => void>();
   private reconnectListeners = new Set<() => void>();
   private hostStatusListeners = new Set<(status: HostStatusInfo) => void>();
+  private voiceClipListeners = new Set<(clip: VoiceClipEvent) => void>();
 
   private role: 'idle' | 'host' | 'guest' = 'idle';
   private mqtt: MqttWsClient | null = null;
@@ -143,6 +147,29 @@ export class RelayRoomTransport implements RoomTransport {
   private emitHostStatus(status: HostStatusInfo): void {
     for (const fn of this.hostStatusListeners) {
       fn(status);
+    }
+  }
+
+  public onVoiceClip(listener: (clip: VoiceClipEvent) => void): () => void {
+    this.voiceClipListeners.add(listener);
+    return () => {
+      this.voiceClipListeners.delete(listener);
+    };
+  }
+
+  private emitVoiceClip(clip: VoiceClipEvent): void {
+    for (const fn of this.voiceClipListeners) {
+      fn(clip);
+    }
+  }
+
+  private broadcastVoiceClipFromHost(clip: VoiceClipEvent): void {
+    this.emitVoiceClip(clip);
+    if (this.activeRoomCode && this.mqtt?.connected) {
+      this.mqtt.publish(
+        broadcastTopic(this.activeRoomCode),
+        JSON.stringify({ type: 'voice', clip } satisfies WireMessage)
+      );
     }
   }
 
@@ -496,6 +523,31 @@ export class RelayRoomTransport implements RoomTransport {
         return;
       }
 
+      case 'room:voice': {
+        const pid = this.clientToPlayer.get(msg.clientId);
+        if (!pid) return reply({ ok: false, error: '未加入房间' });
+        const payload = msg.payload as VoiceSendPayload;
+        const res = engine.addVoiceMessage(
+          pid,
+          payload?.audioDataUrl ?? '',
+          payload?.durationSec ?? 1
+        );
+        reply({ ok: res.ok, error: res.error });
+        if (res.ok && res.message) {
+          this.broadcastVoiceClipFromHost({
+            messageId: res.message.id,
+            senderId: res.message.senderId,
+            senderName: res.message.senderName,
+            senderAvatar: res.message.senderAvatar,
+            audioDataUrl: payload.audioDataUrl,
+            durationSec: res.message.audioDurationSec ?? 1,
+            timestamp: res.message.timestamp,
+          });
+          this.broadcastHostState();
+        }
+        return;
+      }
+
       case 'room:leave': {
         const pid = this.clientToPlayer.get(msg.clientId);
         if (pid) {
@@ -547,6 +599,8 @@ export class RelayRoomTransport implements RoomTransport {
 
     if (msg.type === 'state') {
       this.emitLocalState(msg.state);
+    } else if (msg.type === 'voice') {
+      this.emitVoiceClip(msg.clip);
     } else if (msg.type === 'ack') {
       const cb = this.pendingAcks.get(msg.reqId);
       if (cb) {
@@ -919,6 +973,30 @@ export class RelayRoomTransport implements RoomTransport {
       return res;
     }
     return this.sendGuestRequest<SimpleAck>('room:chat', text);
+  }
+
+  public async sendVoice(payload: VoiceSendPayload): Promise<SimpleAck> {
+    if (this.role === 'host' && this.engine && this.hostPlayerId) {
+      const res = this.engine.addVoiceMessage(
+        this.hostPlayerId,
+        payload.audioDataUrl,
+        payload.durationSec
+      );
+      if (res.ok && res.message) {
+        this.broadcastVoiceClipFromHost({
+          messageId: res.message.id,
+          senderId: res.message.senderId,
+          senderName: res.message.senderName,
+          senderAvatar: res.message.senderAvatar,
+          audioDataUrl: payload.audioDataUrl,
+          durationSec: res.message.audioDurationSec ?? 1,
+          timestamp: res.message.timestamp,
+        });
+        this.broadcastHostState();
+      }
+      return { ok: res.ok, error: res.error };
+    }
+    return this.sendGuestRequest<SimpleAck>('room:voice', payload, 12000);
   }
 
   public leaveRoom(): void {

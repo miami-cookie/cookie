@@ -34,6 +34,7 @@ interface SeatNodeProps {
   player: PlayerView;
   isSelf: boolean;
   isWinner: boolean;
+  isSpeaking?: boolean;
   winningBestFive?: Card[];
   turnCountdownSec: number | null;
   compact?: boolean;
@@ -43,6 +44,7 @@ export function SeatNode({
   player,
   isSelf,
   isWinner,
+  isSpeaking = false,
   winningBestFive,
   turnCountdownSec,
   compact = false,
@@ -60,8 +62,16 @@ export function SeatNode({
         isFolded ? 'opacity-60' : ''
       } ${player.isTurn ? 'z-30 sm:scale-[1.05]' : ''}`}
     >
+      {/* Active Speaking Wave Badge */}
+      {isSpeaking && (
+        <div className="animate-gentle-bob mb-0.5 flex items-center gap-1 rounded-full bg-emerald-500 px-2 py-0.5 text-[9px] sm:text-[10px] font-black text-white shadow-md border border-white whitespace-nowrap">
+          <span>🔊</span>
+          <span>说话中…</span>
+        </div>
+      )}
+
       {/* Prominent Active Turn Floating Badge */}
-      {player.isTurn && (
+      {player.isTurn && !isSpeaking && (
         <div className="animate-gentle-bob mb-0.5 sm:mb-1 flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-2 py-0.5 sm:px-2.5 text-[9px] sm:text-[11px] font-black text-amber-950 shadow-md border border-white whitespace-nowrap">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-white animate-ping" />
           <span>{turnCountdownSec !== null ? `行动 ${turnCountdownSec}s` : '行动中'}</span>

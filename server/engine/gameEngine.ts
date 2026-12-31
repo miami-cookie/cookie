@@ -162,6 +162,38 @@ export class PokerTableEngine {
     return { ok: true };
   }
 
+  public addVoiceMessage(
+    playerId: string,
+    audioDataUrl: string,
+    durationSec: number
+  ): { ok: boolean; error?: string; message?: ChatMessage } {
+    const player = this.players.get(playerId);
+    if (!player) return { ok: false, error: '玩家不存在' };
+    if (
+      typeof audioDataUrl !== 'string' ||
+      !audioDataUrl.startsWith('data:audio/') ||
+      audioDataUrl.length > 180_000
+    ) {
+      return { ok: false, error: '语音内容过长或格式不支持' };
+    }
+    const cleanDuration = Math.min(10, Math.max(1, Math.round(Number(durationSec) || 1)));
+    this.chatSeq += 1;
+    const message: ChatMessage = {
+      id: `voice-${Date.now()}-${this.chatSeq}`,
+      senderId: player.id,
+      senderName: player.nickname,
+      senderAvatar: player.avatar,
+      text: `语音 ${cleanDuration}"`,
+      audioDurationSec: cleanDuration,
+      timestamp: Date.now(),
+    };
+    this.chatMessages.push(message);
+    if (this.chatMessages.length > 80) {
+      this.chatMessages = this.chatMessages.slice(-80);
+    }
+    return { ok: true, message };
+  }
+
   public getBlindInfo(handNum: number = Math.max(1, this.handNumber)): BlindScheduleInfo {
     const baseSB = this.config.smallBlind;
     const baseBB = this.config.bigBlind;

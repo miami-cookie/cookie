@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Card, Rank, Suit } from '@shared/types';
 import { BookOpen, Flame, Layers, ListOrdered, Sparkles, X } from 'lucide-react';
-import { FLAVOR_META } from './PlayingCard';
+import { SUIT_META } from './PlayingCard';
 
 interface RulesModalProps {
   onClose: () => void;
@@ -30,13 +30,13 @@ function c(rank: Rank, suit: Suit): Card {
 }
 
 function MiniFlavorCard({ card }: { card: Card }) {
-  const flavor = FLAVOR_META[card.suit];
+  const meta = SUIT_META[card.suit];
   return (
     <span
-      className={`inline-flex flex-col items-center justify-center w-8 h-11 rounded-xl border ${flavor.bg} ${flavor.border} ${flavor.text} shadow-2xs text-[11px] font-black leading-none select-none`}
+      className={`inline-flex flex-col items-center justify-center w-8 h-11 rounded-xl border ${meta.bg} ${meta.textureCls} ${meta.border} ${meta.text} shadow-2xs text-[11px] font-black leading-none select-none`}
     >
       <span>{RANK_TEXT[card.rank]}</span>
-      <span className="text-[12px] mt-0.5">{flavor.emoji}</span>
+      <span className="text-[13px] mt-0.5">{meta.symbol}</span>
     </span>
   );
 }
@@ -240,7 +240,7 @@ export function RulesModal({ onClose }: RulesModalProps) {
               <div className="rounded-2xl bg-amber-50/80 border border-amber-200/70 p-3.5">
                 <h4 className="font-black text-amber-950 mb-1">1. 核心玩法（7 选 5 拼盘）</h4>
                 <p>
-                  整套风味卡包含 <strong>4 种口味</strong>（🍫 可可、🍓 草莓、🍵 抹茶、🍋 柠檬）×{' '}
+                  整套风味卡包含 <strong>4 种花色图标</strong>（♠ 黑桃、♥ 红心、♣ 梅花、♦ 方片）×{' '}
                   <strong>13 个编号</strong>（2~10、J、Q、K、A，其中 A 最大），共 52 张。每人发{' '}
                   <strong>2 张私藏卡</strong>（仅自己可见），烘焙桌中央依次出炉最多{' '}
                   <strong>5 张公共风味卡</strong>。每人从 2 张私藏卡 + 5 张公共卡共 7 张中，自动选出<strong>最大的 5 张组合</strong>参与比拼。
@@ -365,7 +365,7 @@ export function RulesModal({ onClose }: RulesModalProps) {
           {tab === 'hands' && (
             <div className="space-y-2">
               <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-bold text-amber-900">
-                拼盘等级从大到小排列（1 最大，10 最小）。注意：<strong>🍫 可可 / 🍓 草莓 / 🍵 抹茶 / 🍋 柠檬 4 种口味完全平等，不比口味大小</strong>！
+                拼盘等级从大到小排列（1 最大，10 最小）。注意：<strong>♠ 黑桃 / ♥ 红心 / ♣ 梅花 / ♦ 方片 4 种图标完全平等，不比图标大小</strong>！
               </div>
 
               {PLATTER_RANKINGS.map((h) => (

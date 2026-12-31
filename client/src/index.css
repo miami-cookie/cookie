@@ -53,6 +53,33 @@
   background-position: 0 0, 0 5px, 5px -5px, -5px 0;
 }
 
+/* Subtle artisan linen & micro-dot texture for face-up cards */
+.card-face-texture {
+  background-image:
+    radial-gradient(rgba(166, 114, 62, 0.08) 1px, transparent 1px),
+    repeating-linear-gradient(
+      135deg,
+      rgba(180, 128, 76, 0.035) 0px,
+      rgba(180, 128, 76, 0.035) 6px,
+      transparent 6px,
+      transparent 12px
+    );
+  background-size: 8px 8px, 16px 16px;
+}
+
+.card-face-texture-red {
+  background-image:
+    radial-gradient(rgba(225, 29, 72, 0.07) 1px, transparent 1px),
+    repeating-linear-gradient(
+      135deg,
+      rgba(244, 63, 94, 0.035) 0px,
+      rgba(244, 63, 94, 0.035) 6px,
+      transparent 6px,
+      transparent 12px
+    );
+  background-size: 8px 8px, 16px 16px;
+}
+
 @keyframes cardPop {
   0% {
     opacity: 0;

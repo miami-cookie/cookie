@@ -172,7 +172,23 @@ export interface ChatMessage {
   senderName: string;
   senderAvatar: string;
   text: string;
+  audioDurationSec?: number;
   timestamp: number;
+}
+
+export interface VoiceClipEvent {
+  messageId: string;
+  senderId: string;
+  senderName: string;
+  senderAvatar: string;
+  audioDataUrl: string;
+  durationSec: number;
+  timestamp: number;
+}
+
+export interface VoiceSendPayload {
+  audioDataUrl: string;
+  durationSec: number;
 }
 
 export interface RoomStateView {

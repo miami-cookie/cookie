@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import type { Card, ChatMessage, PlayerActionType, PlayerView, RoomStateView } from '@shared/types';
+import type {
+  Card,
+  ChatMessage,
+  PlayerActionType,
+  PlayerView,
+  RoomStateView,
+  VoiceSendPayload,
+} from '@shared/types';
 import {
   ArrowLeft,
   BookOpen,
@@ -7,6 +14,7 @@ import {
   Crown,
   Eye,
   MessageCircle,
+  Mic,
   Play,
   ScrollText,
   Send,
@@ -30,6 +38,12 @@ import { ShareModal } from '../components/ShareModal';
 import { TableLogDrawer } from '../components/TableLogDrawer';
 import { IS_P2P_MODE } from '../transport';
 import { soundEngine } from '../utils/sound';
+import {
+  MAX_VOICE_SECONDS,
+  voicePlayer,
+  voiceRecorder,
+  type PlayingVoiceInfo,
+} from '../utils/voice';
 
 // Clockwise visual coordinates (%) for opponent seats around the oval felt
 const OPPONENT_LAYOUTS: Record<number, Array<{ x: number; y: number }>> = {
@@ -170,6 +184,8 @@ interface RoomPageProps {
   onResetGame: () => void;
   onShowCards: () => void;
   onSendChat: (text: string) => void;
+  onSendVoice: (payload: VoiceSendPayload) => void;
+  onShowToast: (msg: string) => void;
   onLeaveRoom: () => void;
 }
 
@@ -188,6 +204,8 @@ export function RoomPage({
   onResetGame,
   onShowCards,
   onSendChat,
+  onSendVoice,
+  onShowToast,
   onLeaveRoom,
 }: RoomPageProps) {
   const [shareOpen, setShareOpen] = useState(false);
@@ -199,8 +217,15 @@ export function RoomPage({
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [floatingChats, setFloatingChats] = useState<ChatMessage[]>([]);
   const [isDealingAnim, setIsDealingAnim] = useState(false);
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [recordingSec, setRecordingSec] = useState(0);
+  const [playingVoice, setPlayingVoice] = useState<PlayingVoiceInfo | null>(null);
   const [muted, setMuted] = useState(() => soundEngine.isMuted());
   const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const recTimerRef = useRef<number | null>(null);
+  const recStartedAtRef = useRef<number>(0);
+  const recStoppingRef = useRef<boolean>(false);
 
   const prevHandRef = useRef(room.handNumber);
   const prevBoardLenRef = useRef(room.communityCards.length);
@@ -272,6 +297,68 @@ export function RoomPage({
       setUnreadChatCount(0);
     }
   }, [chatOpen]);
+
+  // Subscribe to currently playing voice clip (highlights speaker avatar)
+  useEffect(() => {
+    const off = voicePlayer.onPlayingChange(setPlayingVoice);
+    return () => {
+      off();
+      if (recTimerRef.current) window.clearInterval(recTimerRef.current);
+      voiceRecorder.cancel();
+    };
+  }, []);
+
+  const finishVoiceRecording = async () => {
+    if (recStoppingRef.current) return;
+    recStoppingRef.current = true;
+    if (recTimerRef.current) {
+      window.clearInterval(recTimerRef.current);
+      recTimerRef.current = null;
+    }
+    setIsRecordingVoice(false);
+    setRecordingSec(0);
+    const res = await voiceRecorder.stopAndGetClip();
+    recStoppingRef.current = false;
+    if (!res.ok) {
+      if (res.error) onShowToast(res.error);
+      return;
+    }
+    if (res.audioDataUrl && res.durationSec) {
+      onSendVoice({ audioDataUrl: res.audioDataUrl, durationSec: res.durationSec });
+    }
+  };
+
+  const handleVoicePointerDown = async (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    if (isRecordingVoice || recStoppingRef.current) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if capture unsupported
+    }
+    const startRes = await voiceRecorder.start();
+    if (!startRes.ok) {
+      if (startRes.error) onShowToast(startRes.error);
+      return;
+    }
+    recStartedAtRef.current = Date.now();
+    setIsRecordingVoice(true);
+    setRecordingSec(0);
+    recTimerRef.current = window.setInterval(() => {
+      const sec = (Date.now() - recStartedAtRef.current) / 1000;
+      setRecordingSec(sec);
+      if (sec >= MAX_VOICE_SECONDS) {
+        void finishVoiceRecording();
+      }
+    }, 100);
+  };
+
+  const handleVoicePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    if (voiceRecorder.isRecording) {
+      void finishVoiceRecording();
+    }
+  };
 
   const selfPlayer = useMemo(
     () => room.players.find((p) => p.id === room.selfId) ?? null,
@@ -778,19 +865,32 @@ export function RoomPage({
             </div>
           )}
 
-          {/* Floating Incoming Chat Bubbles */}
+          {/* Floating Incoming Chat & Voice Bubbles */}
           {floatingChats.length > 0 && !chatOpen && (
             <div className="pointer-events-none absolute bottom-1 left-1 sm:left-3 z-30 flex flex-col gap-1 max-w-[75%] sm:max-w-xs">
               {floatingChats.map((msg) => (
                 <button
                   key={msg.id}
                   type="button"
-                  onClick={() => setChatOpen(true)}
-                  className="pointer-events-auto text-left inline-flex items-center gap-1.5 rounded-2xl bg-slate-900/75 backdrop-blur-xs px-3 py-1.5 text-xs text-white shadow-md animate-card-pop"
+                  onClick={() => {
+                    if (msg.audioDurationSec && voicePlayer.hasClip(msg.id)) {
+                      voicePlayer.replayClip(msg.id);
+                    } else {
+                      setChatOpen(true);
+                    }
+                  }}
+                  className="pointer-events-auto text-left inline-flex items-center gap-1.5 rounded-2xl bg-amber-950/80 backdrop-blur-xs px-3 py-1.5 text-xs text-white shadow-md animate-card-pop"
                 >
                   <span className="shrink-0">{msg.senderAvatar}</span>
                   <span className="font-bold text-amber-300 shrink-0">{msg.senderName}:</span>
-                  <span className="truncate">{msg.text}</span>
+                  {msg.audioDurationSec ? (
+                    <span className="inline-flex items-center gap-1 font-bold text-emerald-300">
+                      <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>{msg.text}</span>
+                    </span>
+                  ) : (
+                    <span className="truncate">{msg.text}</span>
+                  )}
                 </button>
               ))}
             </div>
@@ -810,6 +910,7 @@ export function RoomPage({
                 player={player}
                 isSelf={player.id === room.selfId}
                 isWinner={room.lastHandResult?.winnerIds.includes(player.id) ?? false}
+                isSpeaking={playingVoice?.senderId === player.id}
                 winningBestFive={winningBestFive}
                 turnCountdownSec={player.isTurn ? turnCountdownSec : null}
                 compact={compactSeats}
@@ -1035,40 +1136,70 @@ export function RoomPage({
           </div>
         )}
 
-        {/* Always-Ready In-Room Text Chat Input Bar */}
+        {/* Live Recording Status Pill */}
+        {isRecordingVoice && (
+          <div className="max-w-3xl mx-auto mb-1.5 flex justify-center">
+            <div className="inline-flex items-center gap-2 rounded-full bg-rose-500 px-3.5 py-1 text-xs font-black text-white shadow-md animate-pulse">
+              <span className="h-2 w-2 rounded-full bg-white" />
+              <span>
+                正在录音 {recordingSec.toFixed(1)}s / {MAX_VOICE_SECONDS}s · 松开发送
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Always-Ready In-Room Text + Push-to-Talk Voice Bar */}
         <form
           onSubmit={handleQuickChatSubmit}
-          className="max-w-3xl mx-auto mt-2 pt-2 border-t border-emerald-100/80 flex items-center gap-1.5"
+          className="max-w-3xl mx-auto mt-1.5 pt-1.5 border-t border-amber-100 flex items-center gap-1.5"
         >
           <button
             type="button"
             onClick={() => setChatOpen(true)}
-            className="relative flex h-8 px-2.5 shrink-0 items-center gap-1 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-extrabold hover:bg-emerald-100 transition"
-            title="查看全部聊天记录与快捷表情"
+            className="relative flex h-8 px-2 sm:px-2.5 shrink-0 items-center gap-1 rounded-xl bg-amber-50 text-amber-900 text-xs font-extrabold hover:bg-amber-100 transition"
+            title="查看全部聊天与语音记录"
           >
             <MessageCircle className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">聊天记录</span>
+            <span className="hidden sm:inline">记录</span>
             {unreadChatCount > 0 && (
               <span className="ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white">
                 {unreadChatCount > 9 ? '9+' : unreadChatCount}
               </span>
             )}
           </button>
+
+          <button
+            type="button"
+            onPointerDown={handleVoicePointerDown}
+            onPointerUp={handleVoicePointerUp}
+            onPointerCancel={handleVoicePointerUp}
+            onContextMenu={(e) => e.preventDefault()}
+            className={`flex h-8 px-2.5 shrink-0 items-center gap-1 rounded-xl text-xs font-extrabold select-none touch-none transition ${
+              isRecordingVoice
+                ? 'bg-rose-500 text-white scale-95 shadow-inner'
+                : 'bg-amber-100 text-amber-900 hover:bg-amber-200 active:scale-95'
+            }`}
+            title="按住说话（最长 8 秒），松开发送语音"
+          >
+            <Mic className="w-3.5 h-3.5" />
+            <span>{isRecordingVoice ? '松开发送' : '按住说话'}</span>
+          </button>
+
           <input
             type="text"
             maxLength={120}
             value={quickChatText}
             onChange={(e) => setQuickChatText(e.target.value)}
-            placeholder="发句话给全桌好友…（支持回车发送）"
-            className="flex-1 min-w-0 h-8 rounded-xl border border-slate-200 bg-slate-50/90 px-3 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            placeholder="发消息给好友…"
+            className="flex-1 min-w-0 h-8 rounded-xl border border-amber-200/90 bg-amber-50/40 px-2.5 text-xs font-medium text-amber-950 placeholder:text-amber-900/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-400"
           />
           <button
             type="submit"
             disabled={!quickChatText.trim()}
-            className="flex h-8 px-3 shrink-0 items-center gap-1 rounded-xl bg-emerald-500 text-xs font-extrabold text-white shadow-2xs hover:bg-emerald-600 active:scale-95 transition disabled:opacity-40"
+            className="flex h-8 px-2.5 sm:px-3 shrink-0 items-center gap-1 rounded-xl bg-amber-700 text-xs font-extrabold text-white shadow-2xs hover:bg-amber-800 active:scale-95 transition disabled:opacity-40"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>发送</span>
+            <span className="hidden sm:inline">发送</span>
           </button>
         </form>
       </footer>
@@ -1100,6 +1231,7 @@ export function RoomPage({
         <ChatPanel
           messages={room.chatMessages ?? []}
           selfId={room.selfId}
+          playingVoice={playingVoice}
           onSend={onSendChat}
           onClose={() => setChatOpen(false)}
         />

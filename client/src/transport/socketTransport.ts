@@ -7,6 +7,8 @@ import type {
   RoomAuthResponse,
   RoomConfig,
   RoomStateView,
+  VoiceClipEvent,
+  VoiceSendPayload,
 } from '@shared/types';
 import { getSocket } from '../utils/socket';
 import type { HostStatusInfo, RoomTransport, SimpleAck } from './types';
@@ -52,6 +54,14 @@ export class SocketRoomTransport implements RoomTransport {
     return () => {
       socket.off('disconnect', onDisconnect);
       socket.off('connect', onConnect);
+    };
+  }
+
+  public onVoiceClip(listener: (clip: VoiceClipEvent) => void): () => void {
+    const socket = getSocket();
+    socket.on('room:voice', listener);
+    return () => {
+      socket.off('room:voice', listener);
     };
   }
 
@@ -105,6 +115,10 @@ export class SocketRoomTransport implements RoomTransport {
 
   public sendChat(text: string): Promise<SimpleAck> {
     return emitWithAck<SimpleAck>('room:chat', text);
+  }
+
+  public sendVoice(payload: VoiceSendPayload): Promise<SimpleAck> {
+    return emitWithAck<SimpleAck>('room:voice', payload);
   }
 
   public leaveRoom(): void {
