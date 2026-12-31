@@ -49,7 +49,7 @@ const PLATTER_RANKINGS: Array<{
 }> = [
   {
     rank: 1,
-    name: '最大同色连号',
+    name: '皇家同花顺',
     desc: '同一花色的 10-J-Q-K-A，全场最大组合',
     example: [
       c(14, 'spades'),
@@ -61,8 +61,8 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 2,
-    name: '同色连号',
-    desc: '同一花色且编号连续的 5 张卡（A-2-3-4-5 最小）',
+    name: '同花顺',
+    desc: '同一花色且点数连续的 5 张（A-2-3-4-5 最小）',
     example: [
       c(9, 'hearts'),
       c(8, 'hearts'),
@@ -73,8 +73,8 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 3,
-    name: '四张相同',
-    desc: '4 张相同编号 + 1 张任意单卡',
+    name: '四条',
+    desc: '4 张相同点数 + 1 张任意单卡',
     example: [
       c(13, 'spades'),
       c(13, 'hearts'),
@@ -85,8 +85,8 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 4,
-    name: '三带二',
-    desc: '3 张相同编号 + 1 对相同编号（先比三张的编号）',
+    name: '葫芦',
+    desc: '3 张相同点数 + 1 对相同点数（先比三条点数）',
     example: [
       c(12, 'spades'),
       c(12, 'hearts'),
@@ -97,8 +97,8 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 5,
-    name: '五张同色',
-    desc: '5 张花色相同但不连续（从最大编号逐张比较）',
+    name: '同花',
+    desc: '5 张花色相同但不连续（从最大点数逐张比较）',
     example: [
       c(14, 'diamonds'),
       c(11, 'diamonds'),
@@ -109,8 +109,8 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 6,
-    name: '五张连号',
-    desc: '5 张编号连续但花色不同（A 可连 K 或 2，如 A-2-3-4-5）',
+    name: '顺子',
+    desc: '5 张点数连续但花色不同（A 可连 K 或 2，如 A-2-3-4-5）',
     example: [
       c(10, 'spades'),
       c(9, 'hearts'),
@@ -121,8 +121,8 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 7,
-    name: '三张相同',
-    desc: '3 张相同编号 + 2 张不同单卡',
+    name: '三条',
+    desc: '3 张相同点数 + 2 张不同单卡',
     example: [
       c(9, 'spades'),
       c(9, 'hearts'),
@@ -157,8 +157,8 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 10,
-    name: '单张比大',
-    desc: '未组成以上任意组合，从最大编号依次比较',
+    name: '高牌',
+    desc: '未组成以上任意组合，从最大点数依次比较',
     example: [
       c(14, 'spades'),
       c(12, 'diamonds'),
