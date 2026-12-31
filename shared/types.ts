@@ -272,14 +272,14 @@ export const AVATAR_PRESETS = [
 ] as const;
 
 export const HAND_CATEGORY_LABELS_ZH: Record<HandCategory, string> = {
-  high_card: '单块比大',
-  one_pair: '一对曲奇',
-  two_pair: '双对拼盘',
-  three_of_a_kind: '三连曲奇',
-  straight: '阶梯连号',
-  flush: '纯享同口味',
-  full_house: '三加二礼盒',
-  four_of_a_kind: '四连曲奇',
-  straight_flush: '同味连号礼盒',
-  royal_flush: '至尊同味礼盒',
+  high_card: '单张比大',
+  one_pair: '一对',
+  two_pair: '两对',
+  three_of_a_kind: '三张相同',
+  straight: '五张连号',
+  flush: '五张同色',
+  full_house: '三带二',
+  four_of_a_kind: '四张相同',
+  straight_flush: '同色连号',
+  royal_flush: '最大同色连号',
 };

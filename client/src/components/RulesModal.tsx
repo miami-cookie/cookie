@@ -49,8 +49,8 @@ const PLATTER_RANKINGS: Array<{
 }> = [
   {
     rank: 1,
-    name: '至尊同味礼盒',
-    desc: '同一口味的 10-J-Q-K-A，全场最大组合',
+    name: '最大同色连号',
+    desc: '同一花色的 10-J-Q-K-A，全场最大组合',
     example: [
       c(14, 'spades'),
       c(13, 'spades'),
@@ -61,8 +61,8 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 2,
-    name: '同味连号礼盒',
-    desc: '同一口味且编号连续的 5 张卡（A-2-3-4-5 最小）',
+    name: '同色连号',
+    desc: '同一花色且编号连续的 5 张卡（A-2-3-4-5 最小）',
     example: [
       c(9, 'hearts'),
       c(8, 'hearts'),
@@ -73,7 +73,7 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 3,
-    name: '四连曲奇',
+    name: '四张相同',
     desc: '4 张相同编号 + 1 张任意单卡',
     example: [
       c(13, 'spades'),
@@ -85,8 +85,8 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 4,
-    name: '三加二礼盒',
-    desc: '3 张相同编号 + 1 对相同编号（先比三连编号）',
+    name: '三带二',
+    desc: '3 张相同编号 + 1 对相同编号（先比三张的编号）',
     example: [
       c(12, 'spades'),
       c(12, 'hearts'),
@@ -97,8 +97,8 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 5,
-    name: '纯享同口味',
-    desc: '5 张口味相同但不连续（从最大编号逐张比较）',
+    name: '五张同色',
+    desc: '5 张花色相同但不连续（从最大编号逐张比较）',
     example: [
       c(14, 'diamonds'),
       c(11, 'diamonds'),
@@ -109,8 +109,8 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 6,
-    name: '阶梯连号',
-    desc: '5 张编号连续但口味不同（A 可连 K 或 2，如 A-2-3-4-5）',
+    name: '五张连号',
+    desc: '5 张编号连续但花色不同（A 可连 K 或 2，如 A-2-3-4-5）',
     example: [
       c(10, 'spades'),
       c(9, 'hearts'),
@@ -121,7 +121,7 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 7,
-    name: '三连曲奇',
+    name: '三张相同',
     desc: '3 张相同编号 + 2 张不同单卡',
     example: [
       c(9, 'spades'),
@@ -133,7 +133,7 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 8,
-    name: '双对拼盘',
+    name: '两对',
     desc: '2 组对子 + 1 张单卡（先比大对，再比小对与单卡）',
     example: [
       c(11, 'spades'),
@@ -145,7 +145,7 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 9,
-    name: '一对曲奇',
+    name: '一对',
     desc: '1 组对子 + 3 张单卡',
     example: [
       c(10, 'hearts'),
@@ -157,8 +157,8 @@ const PLATTER_RANKINGS: Array<{
   },
   {
     rank: 10,
-    name: '单块比大',
-    desc: '未组成以上任意礼盒，从最大编号依次比较',
+    name: '单张比大',
+    desc: '未组成以上任意组合，从最大编号依次比较',
     example: [
       c(14, 'spades'),
       c(12, 'diamonds'),
