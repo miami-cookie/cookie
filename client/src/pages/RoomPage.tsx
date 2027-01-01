@@ -16,15 +16,18 @@ import {
   MessageCircle,
   Mic,
   Play,
+  RefreshCw,
   ScrollText,
   Send,
   Share2,
   SkipForward,
   Sparkles,
+  Square,
   UserPlus,
   Volume2,
   VolumeX,
   WifiOff,
+  X,
 } from 'lucide-react';
 import type { HostStatusInfo } from '../transport/types';
 import { ActionBar } from '../components/ActionBar';
@@ -185,6 +188,7 @@ interface RoomPageProps {
   onShowCards: () => void;
   onSendChat: (text: string) => void;
   onSendVoice: (payload: VoiceSendPayload) => void;
+  onCheckConnection: () => void;
   onShowToast: (msg: string) => void;
   onLeaveRoom: () => void;
 }
@@ -205,6 +209,7 @@ export function RoomPage({
   onShowCards,
   onSendChat,
   onSendVoice,
+  onCheckConnection,
   onShowToast,
   onLeaveRoom,
 }: RoomPageProps) {
@@ -225,6 +230,7 @@ export function RoomPage({
 
   const recTimerRef = useRef<number | null>(null);
   const recStartedAtRef = useRef<number>(0);
+  const recStartingRef = useRef<boolean>(false);
   const recStoppingRef = useRef<boolean>(false);
 
   const prevHandRef = useRef(room.handNumber);
@@ -298,11 +304,16 @@ export function RoomPage({
     }
   }, [chatOpen]);
 
-  // Subscribe to currently playing voice clip (highlights speaker avatar)
+  // Subscribe to currently playing voice clip (highlights speaker avatar) & unlock mobile audio on first tap
   useEffect(() => {
     const off = voicePlayer.onPlayingChange(setPlayingVoice);
+    const unlockAudio = () => voicePlayer.unlock();
+    window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+    window.addEventListener('click', unlockAudio, { once: true, passive: true });
     return () => {
       off();
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('click', unlockAudio);
       if (recTimerRef.current) window.clearInterval(recTimerRef.current);
       voiceRecorder.cancel();
     };
@@ -328,15 +339,28 @@ export function RoomPage({
     }
   };
 
-  const handleVoicePointerDown = async (e: React.PointerEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    if (isRecordingVoice || recStoppingRef.current) return;
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore if capture unsupported
+  const handleCancelVoiceRecording = () => {
+    if (recTimerRef.current) {
+      window.clearInterval(recTimerRef.current);
+      recTimerRef.current = null;
     }
+    recStartingRef.current = false;
+    recStoppingRef.current = false;
+    voiceRecorder.cancel();
+    setIsRecordingVoice(false);
+    setRecordingSec(0);
+  };
+
+  const handleVoiceToggle = async () => {
+    voicePlayer.unlock();
+    if (isRecordingVoice || voiceRecorder.isRecording) {
+      await finishVoiceRecording();
+      return;
+    }
+    if (recStartingRef.current || recStoppingRef.current) return;
+    recStartingRef.current = true;
     const startRes = await voiceRecorder.start();
+    recStartingRef.current = false;
     if (!startRes.ok) {
       if (startRes.error) onShowToast(startRes.error);
       return;
@@ -351,13 +375,6 @@ export function RoomPage({
         void finishVoiceRecording();
       }
     }, 100);
-  };
-
-  const handleVoicePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
-    e.preventDefault();
-    if (voiceRecorder.isRecording) {
-      void finishVoiceRecording();
-    }
   };
 
   const selfPlayer = useMemo(
@@ -1136,19 +1153,34 @@ export function RoomPage({
           </div>
         )}
 
-        {/* Live Recording Status Pill */}
+        {/* Live Recording Status Pill (Tap to Send or Cancel) */}
         {isRecordingVoice && (
-          <div className="max-w-3xl mx-auto mb-1.5 flex justify-center">
-            <div className="inline-flex items-center gap-2 rounded-full bg-rose-500 px-3.5 py-1 text-xs font-black text-white shadow-md animate-pulse">
-              <span className="h-2 w-2 rounded-full bg-white" />
+          <div className="max-w-3xl mx-auto mb-1.5 flex items-center justify-center gap-2">
+            <div className="inline-flex items-center gap-2 rounded-full bg-rose-500 px-3 py-1 text-xs font-black text-white shadow-md">
+              <span className="h-2 w-2 rounded-full bg-white animate-ping" />
               <span>
-                正在录音 {recordingSec.toFixed(1)}s / {MAX_VOICE_SECONDS}s · 松开发送
+                录音中 {recordingSec.toFixed(1)}s / {MAX_VOICE_SECONDS}s
               </span>
             </div>
+            <button
+              type="button"
+              onClick={() => void finishVoiceRecording()}
+              className="rounded-full bg-amber-600 px-3 py-1 text-xs font-black text-white shadow-xs hover:bg-amber-700 active:scale-95 transition"
+            >
+              发送
+            </button>
+            <button
+              type="button"
+              onClick={handleCancelVoiceRecording}
+              className="inline-flex items-center gap-0.5 rounded-full bg-stone-200 px-2.5 py-1 text-xs font-bold text-stone-700 hover:bg-stone-300 active:scale-95 transition"
+            >
+              <X className="w-3 h-3" />
+              取消
+            </button>
           </div>
         )}
 
-        {/* Always-Ready In-Room Text + Push-to-Talk Voice Bar */}
+        {/* Always-Ready In-Room Text + Tap-to-Talk Voice Bar */}
         <form
           onSubmit={handleQuickChatSubmit}
           className="max-w-3xl mx-auto mt-1.5 pt-1.5 border-t border-amber-100 flex items-center gap-1.5"
@@ -1170,19 +1202,20 @@ export function RoomPage({
 
           <button
             type="button"
-            onPointerDown={handleVoicePointerDown}
-            onPointerUp={handleVoicePointerUp}
-            onPointerCancel={handleVoicePointerUp}
-            onContextMenu={(e) => e.preventDefault()}
-            className={`flex h-8 px-2.5 shrink-0 items-center gap-1 rounded-xl text-xs font-extrabold select-none touch-none transition ${
+            onClick={() => void handleVoiceToggle()}
+            className={`flex h-8 px-2.5 shrink-0 items-center gap-1 rounded-xl text-xs font-extrabold select-none transition ${
               isRecordingVoice
-                ? 'bg-rose-500 text-white scale-95 shadow-inner'
+                ? 'bg-rose-500 text-white shadow-inner hover:bg-rose-600'
                 : 'bg-amber-100 text-amber-900 hover:bg-amber-200 active:scale-95'
             }`}
-            title="按住说话（最长 8 秒），松开发送语音"
+            title="点击开始录音，再点一次发送（最长 8 秒）"
           >
-            <Mic className="w-3.5 h-3.5" />
-            <span>{isRecordingVoice ? '松开发送' : '按住说话'}</span>
+            {isRecordingVoice ? (
+              <Square className="w-3 h-3 fill-current" />
+            ) : (
+              <Mic className="w-3.5 h-3.5" />
+            )}
+            <span>{isRecordingVoice ? '点此发送' : '语音'}</span>
           </button>
 
           <input
@@ -1256,23 +1289,39 @@ export function RoomPage({
               <WifiOff className="w-6 h-6" />
             </div>
             <h3 className="text-lg font-black text-slate-800">
-              {hostStatus.closed ? '房主已关闭房间' : '房主已离线'}
+              {hostStatus.closed ? '房主已关闭房间' : '暂未收到房主响应'}
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-              {hostStatus.reason || '房主已离开网页或长时间无响应，当前房间无法继续。'}
+              {hostStatus.reason || '网络波动或房主切到后台时可能短暂失联。'}
             </p>
             {!hostStatus.closed && (
-              <p className="mt-2 text-[11px] font-bold text-emerald-600">
-                如果房主只是短暂切出，回来后此提示会自动消失…
+              <p className="mt-2 text-[11px] font-bold text-amber-700">
+                如果房主仍在桌前，点击下方按钮即可重新握手恢复…
               </p>
             )}
-            <button
-              type="button"
-              onClick={onLeaveRoom}
-              className="mt-5 w-full rounded-2xl bg-emerald-500 border-b-4 border-emerald-700 py-3 text-sm font-black text-white shadow-md active:border-b-0 active:translate-y-0.5 transition"
-            >
-              返回首页
-            </button>
+            <div className="mt-5 flex flex-col gap-2">
+              {!hostStatus.closed && (
+                <button
+                  type="button"
+                  onClick={onCheckConnection}
+                  className="w-full rounded-2xl bg-amber-600 border-b-4 border-amber-800 py-3 text-sm font-black text-white shadow-md active:border-b-0 active:translate-y-0.5 transition flex items-center justify-center gap-1.5"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  重新检测连接
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onLeaveRoom}
+                className={`w-full rounded-2xl py-3 text-sm font-black transition ${
+                  hostStatus.closed
+                    ? 'bg-amber-600 border-b-4 border-amber-800 text-white shadow-md active:border-b-0 active:translate-y-0.5'
+                    : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                }`}
+              >
+                返回首页
+              </button>
+            </div>
           </div>
         </div>
       )}

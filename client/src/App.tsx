@@ -231,6 +231,11 @@ export default function App() {
     if (!res.ok && res.error) showToast(res.error);
   };
 
+  const handleCheckConnection = () => {
+    getRoomTransport().checkConnection();
+    showToast('正在重新检测房主连接…');
+  };
+
   const handleLeaveRoom = () => {
     getRoomTransport().leaveRoom();
     navigateHome();
@@ -263,6 +268,7 @@ export default function App() {
         onShowCards={handleShowCards}
         onSendChat={handleSendChat}
         onSendVoice={handleSendVoice}
+        onCheckConnection={handleCheckConnection}
         onShowToast={showToast}
         onLeaveRoom={handleLeaveRoom}
       />

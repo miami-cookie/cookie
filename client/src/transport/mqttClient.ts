@@ -1,7 +1,9 @@
 /**
  * Lightweight, zero-dependency MQTT 3.1.1 over WebSocket (WSS) client.
- * Works identically in browsers and Node.js 20+ via globalThis.WebSocket,
- * completely bypassing WebRTC NAT/STUN/TURN traversal issues on mobile 4G/5G networks.
+ * Hardened for mobile browsers (iOS Safari, Android Chrome, Huawei Browser):
+ * - Detects half-open "zombie" WebSockets via PINGRESP timeout
+ * - Exponential backoff reconnect with jitter
+ * - Automatically wakes & verifies connection on visibilitychange / online
  */
 
 const textEncoder = new TextEncoder();
@@ -98,10 +100,28 @@ export class MqttWsClient {
   private subscriptions = new Set<string>();
   private subAckResolvers = new Map<number, () => void>();
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private pongTimeout: ReturnType<typeof setTimeout> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectAttempt = 0;
   private disposed = false;
   private connectedOnce = false;
   private isConnected = false;
+  private connecting = false;
+  private lastInboundAt = 0;
+
+  private onOnline = () => {
+    if (!this.disposed) this.ensureAlive();
+  };
+
+  private onVisibilityChange = () => {
+    if (
+      !this.disposed &&
+      typeof document !== 'undefined' &&
+      document.visibilityState === 'visible'
+    ) {
+      this.ensureAlive();
+    }
+  };
 
   constructor(options: MqttWsOptions) {
     this.brokerUrl = options.brokerUrl;
@@ -110,10 +130,41 @@ export class MqttWsClient {
     this.onMessageCb = options.onMessage;
     this.onReconnectedCb = options.onReconnected;
     this.onCloseCb = options.onClose;
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', this.onOnline);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
+    }
   }
 
   public get connected(): boolean {
     return this.isConnected && this.ws?.readyState === WebSocket.OPEN;
+  }
+
+  /**
+   * Immediately checks socket health (e.g., when mobile app returns to foreground).
+   * Sends a PINGREQ to detect zombie TCP connections or triggers reconnect if closed.
+   */
+  public ensureAlive(): void {
+    if (this.disposed) return;
+    if (!this.connected) {
+      if (!this.connecting) {
+        if (this.reconnectTimer) {
+          clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = null;
+        }
+        this.connect().catch(() => {
+          if (!this.disposed) this.scheduleReconnect();
+        });
+      }
+      return;
+    }
+    // If no inbound packet in the last 8s, fire an immediate PINGREQ with tight timeout
+    if (Date.now() - this.lastInboundAt > 8000) {
+      this.sendPingWithWatchdog(6000);
+    }
   }
 
   public connect(): Promise<void> {
@@ -123,6 +174,21 @@ export class MqttWsClient {
         return;
       }
 
+      // Close any lingering old socket before opening a new one
+      if (this.ws) {
+        try {
+          this.ws.onopen = null;
+          this.ws.onmessage = null;
+          this.ws.onerror = null;
+          this.ws.onclose = null;
+          this.ws.close();
+        } catch {
+          // ignore
+        }
+        this.ws = null;
+      }
+
+      this.connecting = true;
       let settled = false;
       const ws = new WebSocket(this.brokerUrl, 'mqtt');
       ws.binaryType = 'arraybuffer';
@@ -132,6 +198,7 @@ export class MqttWsClient {
       const timeout = setTimeout(() => {
         if (!settled) {
           settled = true;
+          this.connecting = false;
           try {
             ws.close();
           } catch {
@@ -142,7 +209,7 @@ export class MqttWsClient {
       }, this.connectTimeoutMs);
 
       ws.onopen = () => {
-        if (this.disposed) {
+        if (this.disposed || this.ws !== ws) {
           ws.close();
           return;
         }
@@ -150,6 +217,7 @@ export class MqttWsClient {
       };
 
       ws.onmessage = async (event) => {
+        if (this.ws !== ws) return;
         let chunk: Uint8Array<ArrayBufferLike>;
         if (event.data instanceof ArrayBuffer) {
           chunk = new Uint8Array(event.data);
@@ -161,16 +229,19 @@ export class MqttWsClient {
           return;
         }
 
+        this.lastInboundAt = Date.now();
+        this.clearPongTimeout();
         this.recvBuf = concatBytes([this.recvBuf, chunk]);
         this.processBuffer(
           () => {
             if (!settled) {
               settled = true;
+              this.connecting = false;
               clearTimeout(timeout);
               this.isConnected = true;
+              this.reconnectAttempt = 0;
               this.startPing();
               if (this.connectedOnce) {
-                // Re-subscribe all previous topics after auto-reconnect
                 void this.resubscribeAll().then(() => {
                   this.onReconnectedCb?.();
                 });
@@ -183,6 +254,7 @@ export class MqttWsClient {
           (err) => {
             if (!settled) {
               settled = true;
+              this.connecting = false;
               clearTimeout(timeout);
               reject(err);
             }
@@ -191,15 +263,19 @@ export class MqttWsClient {
       };
 
       ws.onerror = () => {
+        if (this.ws !== ws) return;
         if (!settled) {
           settled = true;
+          this.connecting = false;
           clearTimeout(timeout);
           reject(new Error('无法连接实时中继服务器'));
         }
       };
 
       ws.onclose = () => {
+        if (this.ws !== ws) return;
         this.isConnected = false;
+        this.connecting = false;
         this.stopPing();
         if (!settled) {
           settled = true;
@@ -216,27 +292,57 @@ export class MqttWsClient {
   }
 
   private scheduleReconnect(): void {
-    if (this.disposed || this.reconnectTimer) return;
+    if (this.disposed || this.reconnectTimer || this.connecting) return;
+    const baseMs = Math.min(6000, 1000 * Math.pow(1.5, this.reconnectAttempt));
+    const jitter = Math.floor(Math.random() * 500);
+    this.reconnectAttempt = Math.min(this.reconnectAttempt + 1, 6);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       if (this.disposed) return;
       this.connect().catch(() => {
         if (!this.disposed) this.scheduleReconnect();
       });
-    }, 1800);
+    }, baseMs + jitter);
+  }
+
+  private clearPongTimeout(): void {
+    if (this.pongTimeout) {
+      clearTimeout(this.pongTimeout);
+      this.pongTimeout = null;
+    }
+  }
+
+  private sendPingWithWatchdog(waitMs = 9000): void {
+    if (this.ws?.readyState !== WebSocket.OPEN) return;
+    try {
+      this.ws.send(new Uint8Array([0xc0, 0x00]));
+      this.clearPongTimeout();
+      const targetWs = this.ws;
+      this.pongTimeout = setTimeout(() => {
+        this.pongTimeout = null;
+        if (!this.disposed && this.ws === targetWs) {
+          // Zombie socket detected: force close so onclose triggers clean reconnect
+          try {
+            targetWs.close();
+          } catch {
+            // ignore
+          }
+        }
+      }, waitMs);
+    } catch {
+      try {
+        this.ws.close();
+      } catch {
+        // ignore
+      }
+    }
   }
 
   private startPing(): void {
     this.stopPing();
     this.pingTimer = setInterval(() => {
-      if (this.ws?.readyState === WebSocket.OPEN) {
-        try {
-          this.ws.send(new Uint8Array([0xc0, 0x00]));
-        } catch {
-          // ignore
-        }
-      }
-    }, 18000);
+      this.sendPingWithWatchdog(9000);
+    }, 12000);
   }
 
   private stopPing(): void {
@@ -244,6 +350,7 @@ export class MqttWsClient {
       clearInterval(this.pingTimer);
       this.pingTimer = null;
     }
+    this.clearPongTimeout();
   }
 
   private processBuffer(onConnAck: () => void, onConnErr: (err: Error) => void): void {
@@ -251,7 +358,6 @@ export class MqttWsClient {
       const firstByte = this.recvBuf[0];
       const packetType = firstByte >> 4;
 
-      // Decode variable-length Remaining Length
       let multiplier = 1;
       let remainingLength = 0;
       let idx = 1;
@@ -281,7 +387,6 @@ export class MqttWsClient {
       this.recvBuf = this.recvBuf.subarray(totalPacketLen);
 
       if (packetType === 2) {
-        // CONNACK
         const returnCode = body[1] ?? 1;
         if (returnCode === 0) {
           onConnAck();
@@ -289,7 +394,6 @@ export class MqttWsClient {
           onConnErr(new Error(`中继服务器拒绝连接 (code ${returnCode})`));
         }
       } else if (packetType === 9) {
-        // SUBACK
         const pid = (body[0] << 8) | body[1];
         const resolver = this.subAckResolvers.get(pid);
         if (resolver) {
@@ -297,7 +401,6 @@ export class MqttWsClient {
           resolver();
         }
       } else if (packetType === 3) {
-        // PUBLISH
         const qos = (firstByte >> 1) & 0x03;
         if (body.length < 2) continue;
         const topicLen = (body[0] << 8) | body[1];
@@ -307,12 +410,11 @@ export class MqttWsClient {
         const topic = textDecoder.decode(body.subarray(topicStart, topicEnd));
         let payloadStart = topicEnd;
         if (qos > 0) {
-          payloadStart += 2; // skip packet identifier
+          payloadStart += 2;
         }
         const payload = textDecoder.decode(body.subarray(payloadStart));
         this.onMessageCb?.(topic, payload);
       }
-      // PINGRESP (13) needs no action
     }
   }
 
@@ -358,7 +460,14 @@ export class MqttWsClient {
   public close(): void {
     this.disposed = true;
     this.isConnected = false;
+    this.connecting = false;
     this.stopPing();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('online', this.onOnline);
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    }
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -367,7 +476,7 @@ export class MqttWsClient {
     if (this.ws) {
       try {
         if (this.ws.readyState === WebSocket.OPEN) {
-          this.ws.send(new Uint8Array([0xe0, 0x00])); // DISCONNECT
+          this.ws.send(new Uint8Array([0xe0, 0x00]));
         }
         this.ws.close();
       } catch {

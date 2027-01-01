@@ -42,5 +42,6 @@ export interface RoomTransport {
   showCards(): Promise<{ ok: boolean }>;
   sendChat(text: string): Promise<SimpleAck>;
   sendVoice(payload: VoiceSendPayload): Promise<SimpleAck>;
+  checkConnection(): void;
   leaveRoom(): void;
 }

@@ -121,6 +121,13 @@ export class SocketRoomTransport implements RoomTransport {
     return emitWithAck<SimpleAck>('room:voice', payload);
   }
 
+  public checkConnection(): void {
+    const socket = getSocket();
+    if (!socket.connected) {
+      socket.connect();
+    }
+  }
+
   public leaveRoom(): void {
     getSocket().emit('room:leave');
   }
