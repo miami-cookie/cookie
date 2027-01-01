@@ -858,10 +858,14 @@ export function RoomPage({
                   </span>
                 </div>
 
-                {/* Flying cards to every seated player (2 cards per player, staggered) */}
+                {/* Flying cards to every seated player (2 cards per player, staggered dynamically) */}
                 {[0, 1].map((round) =>
                   dealingTargets.map((target, idx) => {
-                    const delayMs = (round * dealingTargets.length + idx) * 65;
+                    const staggerMs = Math.min(
+                      65,
+                      Math.floor(620 / Math.max(1, dealingTargets.length * 2))
+                    );
+                    const delayMs = (round * dealingTargets.length + idx) * staggerMs;
                     const style = {
                       '--dx': `${target.dx}px`,
                       '--dy': `${target.dy}px`,

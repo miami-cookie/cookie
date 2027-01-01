@@ -25,7 +25,49 @@ const HOST_HEARTBEAT_MS = 6000;
 const HOST_SILENCE_PROBE_MS = 28000;
 const HOST_PROBE_TIMEOUT_MS = 10000;
 
-export const DEFAULT_MQTT_BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
+export interface RelayBrokerConfig {
+  id: number;
+  name: string;
+  url: string;
+  username?: string;
+  password?: string;
+  /** Optional head-start delay (ms) during host parallel race so preferred high-bandwidth nodes win first */
+  raceDelayMs?: number;
+}
+
+/**
+ * Multi-provider public WSS MQTT broker pool (verified live over China & global routes):
+ * - 0: EMQX Public Cluster (port 8084)
+ * - 1: HiveMQ Public Dashboard Cluster (port 8884, high reliability & large payload support)
+ * - 2: Shiftr Public Cloud (standard HTTPS port 443, firewall-friendly fallback)
+ *
+ * The first character of the 6-char room code encodes `brokerIndex = charIdx % RELAY_BROKERS.length`
+ * so guests automatically route to the exact broker the host won — even when typing the room code manually!
+ */
+export const RELAY_BROKERS: readonly RelayBrokerConfig[] = [
+  {
+    id: 0,
+    name: 'EMQX',
+    url: 'wss://broker.emqx.io:8084/mqtt',
+    raceDelayMs: 0,
+  },
+  {
+    id: 1,
+    name: 'HiveMQ',
+    url: 'wss://mqtt-dashboard.com:8884/mqtt',
+    raceDelayMs: 0,
+  },
+  {
+    id: 2,
+    name: 'Shiftr-443',
+    url: 'wss://public.cloud.shiftr.io:443/',
+    username: 'public',
+    password: 'public',
+    raceDelayMs: 650,
+  },
+];
+
+export const DEFAULT_MQTT_BROKER_URL = RELAY_BROKERS[0].url;
 
 type WireMessage =
   | { type: 'req'; reqId: string; clientId: string; event: string; payload?: unknown }
@@ -45,12 +87,31 @@ function randomHex(byteLen: number): string {
     .join('');
 }
 
-function generateRoomCode(): string {
-  let code = '';
-  for (let i = 0; i < 6; i++) {
+function generateRoomCodeForBroker(brokerIndex: number): string {
+  const count = RELAY_BROKERS.length;
+  const safeIdx = ((brokerIndex % count) + count) % count;
+  const firstCharCandidates: string[] = [];
+  for (let i = 0; i < ROOM_CODE_CHARS.length; i++) {
+    if (i % count === safeIdx) {
+      firstCharCandidates.push(ROOM_CODE_CHARS[i]);
+    }
+  }
+  let code = firstCharCandidates[secureRandomInt(firstCharCandidates.length)];
+  for (let i = 1; i < 6; i++) {
     code += ROOM_CODE_CHARS[secureRandomInt(ROOM_CODE_CHARS.length)];
   }
   return code;
+}
+
+export function decodeBrokerFromRoomCode(roomCode: string): RelayBrokerConfig {
+  const upper = (roomCode ?? '').trim().toUpperCase();
+  if (upper.length > 0) {
+    const idx = ROOM_CODE_CHARS.indexOf(upper[0]);
+    if (idx >= 0) {
+      return RELAY_BROKERS[idx % RELAY_BROKERS.length];
+    }
+  }
+  return RELAY_BROKERS[0];
 }
 
 function hostTopic(roomCode: string): string {
@@ -67,7 +128,7 @@ function broadcastTopic(roomCode: string): string {
 
 export class RelayRoomTransport implements RoomTransport {
   public readonly mode = 'p2p' as const;
-  private readonly brokerUrl: string;
+  private readonly customBrokerUrl?: string;
 
   private stateListeners = new Set<(state: RoomStateView) => void>();
   private reconnectListeners = new Set<() => void>();
@@ -131,8 +192,8 @@ export class RelayRoomTransport implements RoomTransport {
     }
   };
 
-  constructor(brokerUrl = DEFAULT_MQTT_BROKER_URL) {
-    this.brokerUrl = brokerUrl;
+  constructor(customBrokerUrl?: string) {
+    this.customBrokerUrl = customBrokerUrl;
   }
 
   public onState(listener: (state: RoomStateView) => void): () => void {
@@ -701,6 +762,89 @@ export class RelayRoomTransport implements RoomTransport {
     }
   }
 
+  /**
+   * Connects to the fastest available broker via parallel "Happy Eyeballs" racing.
+   * Immediately closes losing sockets once the first broker returns CONNACK.
+   */
+  private raceBrokersOnce(
+    clientId: string
+  ): Promise<{ mqtt: MqttWsClient; broker: RelayBrokerConfig }> {
+    const candidates: RelayBrokerConfig[] = this.customBrokerUrl
+      ? [{ id: 0, name: 'Custom', url: this.customBrokerUrl, raceDelayMs: 0 }]
+      : [...RELAY_BROKERS];
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let failedCount = 0;
+      const spawnedClients: MqttWsClient[] = [];
+      const delayTimers: Array<ReturnType<typeof setTimeout>> = [];
+
+      const cleanupExcept = (winner?: MqttWsClient) => {
+        for (const t of delayTimers) clearTimeout(t);
+        delayTimers.length = 0;
+        for (const c of spawnedClients) {
+          if (c !== winner) {
+            c.close();
+          }
+        }
+      };
+
+      const startCandidate = (broker: RelayBrokerConfig) => {
+        if (settled) return;
+        const client = new MqttWsClient({
+          brokerUrl: broker.url,
+          clientId,
+          username: broker.username,
+          password: broker.password,
+          connectTimeoutMs: 7500,
+        });
+        spawnedClients.push(client);
+
+        client
+          .connect()
+          .then(() => {
+            if (settled) {
+              client.close();
+              return;
+            }
+            settled = true;
+            cleanupExcept(client);
+            resolve({ mqtt: client, broker });
+          })
+          .catch(() => {
+            client.close();
+            failedCount += 1;
+            if (!settled && failedCount >= candidates.length) {
+              settled = true;
+              cleanupExcept();
+              reject(new Error('连接中继服务器超时（已尝试全部备用线路），请检查网络后重试'));
+            }
+          });
+      };
+
+      for (const broker of candidates) {
+        const delay = broker.raceDelayMs ?? 0;
+        if (delay > 0) {
+          delayTimers.push(setTimeout(() => startCandidate(broker), delay));
+        } else {
+          startCandidate(broker);
+        }
+      }
+    });
+  }
+
+  private async connectFastestBrokerForHost(
+    clientId: string
+  ): Promise<{ mqtt: MqttWsClient; broker: RelayBrokerConfig }> {
+    try {
+      return await this.raceBrokersOnce(clientId);
+    } catch {
+      // Automatic second wave in case of momentary mobile network / DNS hiccup
+      await new Promise((r) => setTimeout(r, 400));
+      return await this.raceBrokersOnce(clientId);
+    }
+  }
+
   public async createRoom(payload: CreateRoomPayload): Promise<RoomAuthResponse> {
     const nickname = (payload.nickname ?? '').trim();
     if (!nickname) {
@@ -708,13 +852,26 @@ export class RelayRoomTransport implements RoomTransport {
     }
 
     this.teardown();
-    const roomCode = generateRoomCode();
     this.myClientId = `jkr_h_${randomHex(5)}`;
 
-    const mqtt = new MqttWsClient({
-      brokerUrl: this.brokerUrl,
-      clientId: this.myClientId,
-      connectTimeoutMs: 10000,
+    let mqtt: MqttWsClient;
+    let chosenBroker: RelayBrokerConfig;
+    try {
+      const result = await this.connectFastestBrokerForHost(this.myClientId);
+      mqtt = result.mqtt;
+      chosenBroker = result.broker;
+    } catch (err) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : '连接实时中继服务超时，请切换网络（如 4G/5G 或 Wi-Fi）后重试',
+      };
+    }
+
+    const roomCode = generateRoomCodeForBroker(chosenBroker.id);
+    mqtt.setCallbacks({
       onMessage: (_topic, data) => this.handleHostWireMessage(data),
       onReconnected: () => {
         if (this.activeRoomCode && this.mqtt?.connected) {
@@ -728,13 +885,12 @@ export class RelayRoomTransport implements RoomTransport {
     });
 
     try {
-      await mqtt.connect();
       await mqtt.subscribe(hostTopic(roomCode));
     } catch (err) {
       mqtt.close();
       return {
         ok: false,
-        error: err instanceof Error ? err.message : '连接实时中继服务失败，请重试',
+        error: err instanceof Error ? err.message : '订阅房间频道失败，请重试',
       };
     }
 
@@ -850,10 +1006,16 @@ export class RelayRoomTransport implements RoomTransport {
     this.teardown();
     this.myClientId = `jkr_g_${randomHex(6)}`;
 
+    const targetBroker: RelayBrokerConfig = this.customBrokerUrl
+      ? { id: 0, name: 'Custom', url: this.customBrokerUrl }
+      : decodeBrokerFromRoomCode(upper);
+
     const mqtt = new MqttWsClient({
-      brokerUrl: this.brokerUrl,
+      brokerUrl: targetBroker.url,
       clientId: this.myClientId,
-      connectTimeoutMs: 10000,
+      username: targetBroker.username,
+      password: targetBroker.password,
+      connectTimeoutMs: 7500,
       onMessage: (_topic, data) => this.handleGuestWireMessage(data),
       onReconnected: () => {
         this.lastHostSeenAt = Date.now();
@@ -867,14 +1029,17 @@ export class RelayRoomTransport implements RoomTransport {
     });
 
     try {
-      await mqtt.connect();
+      await mqtt.connectWithRetry(3);
       await mqtt.subscribe(clientTopic(upper, this.myClientId));
       await mqtt.subscribe(broadcastTopic(upper));
     } catch (err) {
       mqtt.close();
       return {
         ok: false,
-        error: err instanceof Error ? err.message : '连接实时中继服务失败，请重试',
+        error:
+          err instanceof Error
+            ? `${err.message}，请切换网络或稍后重试`
+            : '连接实时中继服务失败，请重试',
       };
     }
 

@@ -52,16 +52,27 @@ function buildPacket(firstByte: number, bodyParts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-function buildConnectPacket(clientId: string, keepAliveSec = 30): Uint8Array {
+function buildConnectPacket(
+  clientId: string,
+  keepAliveSec = 30,
+  username?: string,
+  password?: string
+): Uint8Array {
   const protocolName = encodeUtf8String('MQTT');
+  let connectFlags = 0x02; // Clean Session = 1
+  if (username) connectFlags |= 0x80;
+  if (password) connectFlags |= 0x40;
+
   const headerRest = new Uint8Array([
     0x04, // MQTT 3.1.1
-    0x02, // Clean Session = 1
+    connectFlags,
     (keepAliveSec >> 8) & 0xff,
     keepAliveSec & 0xff,
   ]);
-  const clientIdBytes = encodeUtf8String(clientId);
-  return buildPacket(0x10, [protocolName, headerRest, clientIdBytes]);
+  const parts: Uint8Array[] = [protocolName, headerRest, encodeUtf8String(clientId)];
+  if (username) parts.push(encodeUtf8String(username));
+  if (password) parts.push(encodeUtf8String(password));
+  return buildPacket(0x10, parts);
 }
 
 function buildSubscribePacket(packetId: number, topic: string): Uint8Array {
@@ -80,6 +91,8 @@ function buildPublishPacket(topic: string, payloadStr: string): Uint8Array {
 export interface MqttWsOptions {
   brokerUrl: string;
   clientId: string;
+  username?: string;
+  password?: string;
   connectTimeoutMs?: number;
   onMessage?: (topic: string, payload: string) => void;
   onReconnected?: () => void;
@@ -89,10 +102,12 @@ export interface MqttWsOptions {
 export class MqttWsClient {
   private readonly brokerUrl: string;
   private readonly clientId: string;
+  private readonly username?: string;
+  private readonly password?: string;
   private readonly connectTimeoutMs: number;
-  private readonly onMessageCb?: (topic: string, payload: string) => void;
-  private readonly onReconnectedCb?: () => void;
-  private readonly onCloseCb?: () => void;
+  private onMessageCb?: (topic: string, payload: string) => void;
+  private onReconnectedCb?: () => void;
+  private onCloseCb?: () => void;
 
   private ws: WebSocket | null = null;
   private recvBuf: Uint8Array<ArrayBufferLike> = new Uint8Array(0);
@@ -126,7 +141,9 @@ export class MqttWsClient {
   constructor(options: MqttWsOptions) {
     this.brokerUrl = options.brokerUrl;
     this.clientId = options.clientId;
-    this.connectTimeoutMs = options.connectTimeoutMs ?? 10000;
+    this.username = options.username;
+    this.password = options.password;
+    this.connectTimeoutMs = options.connectTimeoutMs ?? 7500;
     this.onMessageCb = options.onMessage;
     this.onReconnectedCb = options.onReconnected;
     this.onCloseCb = options.onClose;
@@ -137,6 +154,33 @@ export class MqttWsClient {
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.onVisibilityChange);
     }
+  }
+
+  public setCallbacks(callbacks: {
+    onMessage?: (topic: string, payload: string) => void;
+    onReconnected?: () => void;
+    onClose?: () => void;
+  }): void {
+    this.onMessageCb = callbacks.onMessage;
+    this.onReconnectedCb = callbacks.onReconnected;
+    this.onCloseCb = callbacks.onClose;
+  }
+
+  public async connectWithRetry(maxAttempts = 2): Promise<void> {
+    let lastErr: unknown;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (this.disposed) throw new Error('Client disposed');
+      try {
+        await this.connect();
+        return;
+      } catch (err) {
+        lastErr = err;
+        if (attempt < maxAttempts && !this.disposed) {
+          await new Promise((r) => setTimeout(r, 400 * attempt));
+        }
+      }
+    }
+    throw lastErr instanceof Error ? lastErr : new Error('连接中继服务器超时');
   }
 
   public get connected(): boolean {
@@ -213,7 +257,7 @@ export class MqttWsClient {
           ws.close();
           return;
         }
-        ws.send(buildConnectPacket(this.clientId, 30));
+        ws.send(buildConnectPacket(this.clientId, 30, this.username, this.password));
       };
 
       ws.onmessage = async (event) => {
